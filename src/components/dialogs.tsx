@@ -5,6 +5,7 @@ import { useData } from '../data/DataProvider'
 import { isDateKey, todayKey } from '../lib/dates'
 import { formatGrade, parseNumber } from '../lib/grades'
 import { friendlyError } from '../lib/supabase'
+import { useConfirm } from './Confirm'
 import { Modal } from './Modal'
 import { Dot, Notice } from './ui'
 
@@ -66,6 +67,7 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
   const [weightText, setWeightText] = useState(formatGrade(existing?.weight ?? exam?.weight ?? 1))
   const [date, setDate] = useState(existing?.date ?? exam?.date ?? todayKey())
   const { busy, error, setError, run } = useSubmit(onClose)
+  const ask = useConfirm()
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -108,8 +110,9 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
               type="button"
               className="btn-danger"
               disabled={busy}
-              onClick={() => {
-                if (confirm(`Note „${existing.title}“ löschen?`)) void run(() => deleteGrade(existing.id))
+              onClick={async () => {
+                if (await ask({ title: 'Note löschen?', text: `„${existing.title}“ wird gelöscht.`, ok: 'Löschen', danger: true }))
+                  void run(() => deleteGrade(existing.id))
               }}
             >
               Löschen
@@ -136,6 +139,7 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
   const [weightText, setWeightText] = useState(formatGrade(existing?.weight ?? 1))
   const [date, setDate] = useState(existing?.date ?? '')
   const { busy, error, setError, run } = useSubmit(onClose)
+  const ask = useConfirm()
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -171,8 +175,9 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
               type="button"
               className="btn-danger"
               disabled={busy}
-              onClick={() => {
-                if (confirm('Diese Prüfung löschen?')) void run(() => deleteExam(existing.id))
+              onClick={async () => {
+                if (await ask({ title: 'Prüfung löschen?', text: `„${existing.title}“ wird gelöscht.`, ok: 'Löschen', danger: true }))
+                  void run(() => deleteExam(existing.id))
               }}
             >
               Löschen
@@ -197,6 +202,7 @@ export function SubjectsDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('')
   const [color, setColor] = useState(SUBJECT_COLORS[0])
   const { busy, error, setError, run } = useSubmit(() => setEditing(null))
+  const ask = useConfirm()
 
   function startEdit(id: string | 'new') {
     const s = subjects.find((x) => x.id === id)
@@ -213,13 +219,18 @@ export function SubjectsDialog({ onClose }: { onClose: () => void }) {
     void run(() => saveSubject({ name: name.trim(), color }, editing === 'new' ? undefined : editing!))
   }
 
-  function remove(id: string) {
+  async function remove(id: string) {
     const s = subjects.find((x) => x.id === id)!
     const g = grades.filter((x) => x.subject_id === id).length
     const p = exams.filter((x) => x.subject_id === id).length
     const what = [g && `${g} ${g === 1 ? 'Note' : 'Noten'}`, p && `${p} ${p === 1 ? 'Prüfung' : 'Prüfungen'}`].filter(Boolean).join(' und ')
-    if (confirm(what ? `„${s.name}“ mit ${what} löschen? Das lässt sich nicht rückgängig machen.` : `„${s.name}“ löschen?`))
-      void run(() => deleteSubject(id))
+    const ok = await ask({
+      title: 'Fach löschen?',
+      text: what ? `„${s.name}“ mit ${what} löschen? Das lässt sich nicht rückgängig machen.` : `„${s.name}“ löschen?`,
+      ok: 'Löschen',
+      danger: true,
+    })
+    if (ok) void run(() => deleteSubject(id))
   }
 
   const form = (
@@ -277,7 +288,7 @@ export function SubjectsDialog({ onClose }: { onClose: () => void }) {
               <button className="btn px-3 text-sm" onClick={() => startEdit(s.id)} disabled={busy}>
                 Bearbeiten
               </button>
-              <button className="btn px-3 text-sm text-(--bad)" onClick={() => remove(s.id)} disabled={busy} aria-label={`${s.name} löschen`}>
+              <button className="btn px-3 text-sm text-(--bad)" onClick={() => void remove(s.id)} disabled={busy} aria-label={`${s.name} löschen`}>
                 Löschen
               </button>
             </li>

@@ -1,4 +1,6 @@
-/** Wird gezeigt, wenn die Supabase-Werte fehlen (.env bzw. Umgebungsvariablen beim Hosting). */
+import { startDemo } from '../data/demo'
+
+/** Wird gezeigt, wenn die Supabase-Werte fehlen (.env bzw. GitHub-Secrets). Die Demo geht trotzdem. */
 export function SetupView() {
   return (
     <div className="grid min-h-dvh place-items-center p-4">
@@ -18,6 +20,12 @@ export function SetupView() {
           </li>
         </ol>
         <p className="muted text-sm">Schritt für Schritt erklärt im README.</p>
+        <div className="border-t border-(--line) pt-4">
+          <p className="text-sm font-semibold">Nur ausprobieren? Die Demo läuft ohne Login mit Beispielnoten.</p>
+          <button className="btn-primary mt-3" onClick={startDemo}>
+            Demo starten
+          </button>
+        </div>
       </div>
     </div>
   )

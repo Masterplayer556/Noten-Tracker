@@ -9,11 +9,13 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      // Nur das oberste Fenster schliessen (z. B. die Rückfrage über dem Notenformular)
+      const dialogs = document.querySelectorAll('[role="dialog"]')
+      if (e.key === 'Escape' && dialogs[dialogs.length - 1] === panel.current) onClose()
     }
     document.addEventListener('keydown', onKey)
     // Erstes Eingabefeld fokussieren (oder das Fenster selbst)
-    const first = panel.current?.querySelector<HTMLElement>('input, select, textarea')
+    const first = panel.current?.querySelector<HTMLElement>('[data-autofocus], input, select, textarea')
     ;(first ?? panel.current)?.focus()
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'

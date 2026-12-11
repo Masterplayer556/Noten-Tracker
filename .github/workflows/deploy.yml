@@ -29,14 +29,18 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # Ohne Supabase-Secrets wird nur die Demo veröffentlicht (Beispielnoten, ohne Login)
       - name: Secrets prüfen
+        id: mode
         env:
           URL: ${{ secrets.VITE_SUPABASE_URL }}
           KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           if [ -z "$URL" ] || [ -z "$KEY" ]; then
-            echo "::error::Secret VITE_SUPABASE_URL oder VITE_SUPABASE_ANON_KEY fehlt (README, Schritt 5)."
-            exit 1
+            echo "::warning::Supabase-Secrets fehlen – veröffentlicht wird nur die Demo (README, Schritt 5)."
+            echo "demo=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "demo=0" >> "$GITHUB_OUTPUT"
           fi
 
       # Erst prüfen, dann veröffentlichen: Schlägt ein Test fehl, bleibt die alte Version online
@@ -49,6 +53,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_DEMO: ${{ steps.mode.outputs.demo }}
 
       - uses: actions/upload-pages-artifact@v4
         with:

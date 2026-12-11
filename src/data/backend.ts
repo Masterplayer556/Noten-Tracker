@@ -1,0 +1,86 @@
+// Wo die Daten liegen: in Supabase (normal) oder nur im Browser (Demo-Modus, src/data/demo.ts).
+// Der DataProvider spricht nur mit dieser Schnittstelle und weiss nicht, welche es ist.
+
+import { supabase } from '../lib/supabase'
+import type { Exam, Grade, Prefs, Subject } from '../types'
+
+export interface AllData {
+  subjects: Subject[]
+  grades: Grade[]
+  exams: Exam[]
+  prefs: Prefs
+}
+
+export type Table = 'subjects' | 'grades' | 'exams'
+export type Row<T extends Table> = { subjects: Subject; grades: Grade; exams: Exam }[T]
+export type RowInput<T extends Table> = Omit<Row<T>, 'id' | 'created_at'>
+
+export interface Backend {
+  load(): Promise<AllData>
+  insert<T extends Table>(table: T, input: RowInput<T>): Promise<Row<T>>
+  update<T extends Table>(table: T, id: string, input: RowInput<T>): Promise<Row<T>>
+  /** Löscht eine Zeile. Ein Fach nimmt seine Noten und Prüfungen mit. */
+  remove(table: Table, id: string): Promise<void>
+  savePrefs(prefs: Prefs): Promise<void>
+}
+
+// numeric-Spalten sicher als Zahl
+function normalize<T extends Table>(table: T, r: Row<T>): Row<T> {
+  if (table === 'grades') {
+    const g = r as Grade
+    return { ...g, grade: Number(g.grade), weight: Number(g.weight) } as Row<T>
+  }
+  if (table === 'exams') return { ...(r as Exam), weight: Number((r as Exam).weight) } as Row<T>
+  return r
+}
+
+/** Fehler aus einer Supabase-Antwort werfen */
+function check<T>(res: { data: T; error: unknown }): T {
+  if (res.error) throw res.error
+  return res.data
+}
+
+/** Wie check, aber es muss eine Zeile zurückkommen (nach insert/update mit .single()) */
+function one<T>(res: { data: T | null; error: unknown }): T {
+  const data = check(res)
+  if (data === null) throw new Error('Keine Antwort vom Server – bitte neu laden.')
+  return data
+}
+
+const COLUMNS: Record<Table, string> = {
+  subjects: 'id, name, color, created_at',
+  grades: 'id, subject_id, title, date, grade, weight',
+  exams: 'id, subject_id, title, date, weight',
+}
+
+export function supabaseBackend(userId: string): Backend {
+  return {
+    async load() {
+      const [s, g, e, p] = await Promise.all([
+        supabase.from('subjects').select(COLUMNS.subjects).order('created_at'),
+        supabase.from('grades').select(COLUMNS.grades).order('date'),
+        supabase.from('exams').select(COLUMNS.exams).order('date'),
+        supabase.from('user_prefs').select('data').maybeSingle(),
+      ])
+      return {
+        subjects: (check(s) ?? []) as unknown as Subject[],
+        grades: ((check(g) ?? []) as unknown as Grade[]).map((r) => normalize('grades', r)),
+        exams: ((check(e) ?? []) as unknown as Exam[]).map((r) => normalize('exams', r)),
+        prefs: ((check(p) as { data: Prefs } | null)?.data ?? {}) as Prefs,
+      }
+    },
+    async insert(table, input) {
+      return normalize(table, one(await supabase.from(table).insert(input as never).select(COLUMNS[table]).single()) as unknown as Row<typeof table>)
+    },
+    async update(table, id, input) {
+      return normalize(table, one(await supabase.from(table).update(input as never).eq('id', id).select(COLUMNS[table]).single()) as unknown as Row<typeof table>)
+    },
+    async remove(table, id) {
+      // Noten und Prüfungen eines Fachs löscht die Datenbank mit (on delete cascade)
+      check(await supabase.from(table).delete().eq('id', id))
+    },
+    async savePrefs(prefs) {
+      check(await supabase.from('user_prefs').upsert({ user_id: userId, data: prefs, updated_at: new Date().toISOString() }))
+    },
+  }
+}

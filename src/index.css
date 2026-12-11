@@ -37,8 +37,9 @@
   --bad-bg: #fde4e3;
 }
 
+/* Dunkel: nach Systemeinstellung, ausser die Ansicht verlangt ausdrücklich hell (data-theme="light") */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     color-scheme: dark;
     --paper: #18221f;
     --grid: rgb(255 255 255 / 0.035);
@@ -63,6 +64,33 @@
     --bad: #ff9a93;
     --bad-bg: rgb(255 110 100 / 0.16);
   }
+}
+
+/* Dunkel, wenn die Ansicht es verlangt (data-theme="dark"), auch bei hellem System */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #18221f;
+  --grid: rgb(255 255 255 / 0.035);
+  --surface: #212d29;
+  --surface-2: #1b2522;
+  --ink: #eef2ea; /* Kreide */
+  --muted: #a3afa8;
+  --line: #36443f;
+  --accent: #f2d36b; /* Kreidegelb */
+  --accent-ink: #18221f;
+  --accent-text: #f2d36b;
+  --margin: #e88b8e;
+  --marker: rgb(242 211 107 / 0.28);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03), 0 12px 30px -20px rgb(0 0 0 / 0.8);
+
+  --great: #8fe0ad;
+  --great-bg: rgb(80 200 130 / 0.16);
+  --good: #c2e58f;
+  --good-bg: rgb(160 220 100 / 0.14);
+  --ok: #f5c96a;
+  --ok-bg: rgb(245 190 80 / 0.15);
+  --bad: #ff9a93;
+  --bad-bg: rgb(255 110 100 / 0.16);
 }
 
 @theme {

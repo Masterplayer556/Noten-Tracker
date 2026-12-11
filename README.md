@@ -23,6 +23,12 @@ Jeder sieht nur seine eigenen Daten (Row Level Security in Supabase).
 
 ---
 
+## Demo (ohne Login ausprobieren)
+
+Hänge `?demo` an die Adresse, z. B. `https://DEIN-GITHUB-NAME.github.io/Noten-Tracker/?demo` oder lokal `http://localhost:5173/?demo`. Die App startet mit Beispielnoten, ganz ohne Login und Supabase. Änderungen bleiben nur in diesem Browser, **Zurücksetzen** stellt die Beispielnoten wieder her.
+
+Solange die Supabase-Secrets (Schritt 5) fehlen, veröffentlicht GitHub Pages automatisch nur die Demo.
+
 ## So ist es gedacht
 
 - **Du** richtest alles einmal ein: Supabase (Datenbank + Login), GitHub Pages (die Webseite) und das Konto für den Nutzer.

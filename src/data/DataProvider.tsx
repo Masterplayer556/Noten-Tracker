@@ -1,10 +1,12 @@
-// Alle Daten des angemeldeten Benutzers: Fächer, Noten, kommende Prüfungen, Einstellungen.
+// Alle Daten des Benutzers: Fächer, Noten, kommende Prüfungen, Einstellungen.
+// Woher sie kommen (Supabase oder Demo im Browser), entscheidet das übergebene Backend (backend.ts).
 // Lite-Version: nur online. Beim Zurückkehren in die App (Tab/App wieder sichtbar) wird neu geladen,
 // damit Änderungen von einem anderen Gerät erscheinen.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { friendlyError, supabase } from '../lib/supabase'
+import { friendlyError } from '../lib/supabase'
 import type { Exam, Grade, Prefs, Subject } from '../types'
+import type { Backend } from './backend'
 
 export type SubjectInput = Pick<Subject, 'name' | 'color'>
 export type GradeInput = Omit<Grade, 'id'>
@@ -32,24 +34,10 @@ interface DataValue {
 
 const DataContext = createContext<DataValue | null>(null)
 
-// numeric-Spalten sicher als Zahl (PostgREST liefert sie als JSON-Zahl, aber lieber sicher)
-const toGrade = (r: Grade): Grade => ({ ...r, grade: Number(r.grade), weight: Number(r.weight) })
-const toExam = (r: Exam): Exam => ({ ...r, weight: Number(r.weight) })
+/** Liste: Zeile ersetzen (bearbeitet) oder anhängen (neu) */
+const upsertIn = <T extends { id: string }>(list: T[], row: T, id?: string) => (id ? list.map((x) => (x.id === id ? row : x)) : [...list, row])
 
-/** Fehler aus einer Supabase-Antwort werfen */
-function check<T>(res: { data: T; error: unknown }): T {
-  if (res.error) throw res.error
-  return res.data
-}
-
-/** Wie check, aber es muss eine Zeile zurückkommen (nach insert/update mit .single()) */
-function row<T>(res: { data: T | null; error: unknown }): T {
-  const data = check(res)
-  if (data === null) throw new Error('Keine Antwort vom Server – bitte neu laden.')
-  return data
-}
-
-export function DataProvider({ userId, children }: { userId: string; children: ReactNode }) {
+export function DataProvider({ backend, children }: { backend: Backend; children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [subjects, setSubjects] = useState<Subject[]>([])
@@ -59,23 +47,18 @@ export function DataProvider({ userId, children }: { userId: string; children: R
 
   const reload = useCallback(async () => {
     try {
-      const [s, g, e, p] = await Promise.all([
-        supabase.from('subjects').select('id, name, color, created_at').order('created_at'),
-        supabase.from('grades').select('id, subject_id, title, date, grade, weight').order('date'),
-        supabase.from('exams').select('id, subject_id, title, date, weight').order('date'),
-        supabase.from('user_prefs').select('data').maybeSingle(),
-      ])
-      setSubjects(check(s) ?? [])
-      setGrades((check(g) ?? []).map(toGrade))
-      setExams((check(e) ?? []).map(toExam))
-      setPrefs((check(p)?.data as Prefs | undefined) ?? {})
+      const data = await backend.load()
+      setSubjects(data.subjects)
+      setGrades(data.grades)
+      setExams(data.exams)
+      setPrefs(data.prefs)
       setError(null)
     } catch (err) {
       setError(friendlyError(err))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [backend])
 
   useEffect(() => {
     void reload()
@@ -84,22 +67,17 @@ export function DataProvider({ userId, children }: { userId: string; children: R
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [reload, userId])
+  }, [reload])
 
   const value = useMemo((): DataValue => {
     const subjectById = new Map(subjects.map((s) => [s.id, s]))
 
     async function saveGrade(input: GradeInput, id?: string) {
-      if (id) {
-        const saved = toGrade(row<Grade>(await supabase.from('grades').update(input).eq('id', id).select().single()))
-        setGrades((list) => list.map((g) => (g.id === id ? saved : g)))
-      } else {
-        const saved = toGrade(row<Grade>(await supabase.from('grades').insert(input).select().single()))
-        setGrades((list) => [...list, saved])
-      }
+      const saved = id ? await backend.update('grades', id, input) : await backend.insert('grades', input)
+      setGrades((list) => upsertIn(list, saved, id))
     }
     async function deleteExam(id: string) {
-      check(await supabase.from('exams').delete().eq('id', id))
+      await backend.remove('exams', id)
       setExams((list) => list.filter((e) => e.id !== id))
     }
 
@@ -114,17 +92,12 @@ export function DataProvider({ userId, children }: { userId: string; children: R
       reload,
 
       async saveSubject(input, id) {
-        if (id) {
-          const saved = row<Subject>(await supabase.from('subjects').update(input).eq('id', id).select().single())
-          setSubjects((list) => list.map((s) => (s.id === id ? saved : s)))
-        } else {
-          const saved = row<Subject>(await supabase.from('subjects').insert(input).select().single())
-          setSubjects((list) => [...list, saved])
-        }
+        const saved = id ? await backend.update('subjects', id, input) : await backend.insert('subjects', input)
+        setSubjects((list) => upsertIn(list, saved, id))
       },
       async deleteSubject(id) {
-        check(await supabase.from('subjects').delete().eq('id', id))
-        // Noten und Prüfungen des Fachs löscht die Datenbank mit (on delete cascade)
+        await backend.remove('subjects', id)
+        // Noten und Prüfungen des Fachs verschwinden mit
         setSubjects((list) => list.filter((s) => s.id !== id))
         setGrades((list) => list.filter((g) => g.subject_id !== id))
         setExams((list) => list.filter((e) => e.subject_id !== id))
@@ -132,18 +105,13 @@ export function DataProvider({ userId, children }: { userId: string; children: R
 
       saveGrade,
       async deleteGrade(id) {
-        check(await supabase.from('grades').delete().eq('id', id))
+        await backend.remove('grades', id)
         setGrades((list) => list.filter((g) => g.id !== id))
       },
 
       async saveExam(input, id) {
-        if (id) {
-          const saved = toExam(row<Exam>(await supabase.from('exams').update(input).eq('id', id).select().single()))
-          setExams((list) => list.map((e) => (e.id === id ? saved : e)))
-        } else {
-          const saved = toExam(row<Exam>(await supabase.from('exams').insert(input).select().single()))
-          setExams((list) => [...list, saved])
-        }
+        const saved = id ? await backend.update('exams', id, input) : await backend.insert('exams', input)
+        setExams((list) => upsertIn(list, saved, id))
       },
       deleteExam,
       async examToGrade(examId, input) {
@@ -157,17 +125,13 @@ export function DataProvider({ userId, children }: { userId: string; children: R
         const next = { ...prefs, [key]: v }
         setPrefs(next) // sofort anzeigen
         try {
-          check(
-            await supabase
-              .from('user_prefs')
-              .upsert({ user_id: userId, data: next, updated_at: new Date().toISOString() }),
-          )
+          await backend.savePrefs(next)
         } catch (err) {
           setError(friendlyError(err))
         }
       },
     }
-  }, [loading, error, subjects, grades, exams, prefs, reload, userId])
+  }, [loading, error, subjects, grades, exams, prefs, reload, backend])
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }
