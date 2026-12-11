@@ -88,7 +88,7 @@ In Supabase **Authentication → URL Configuration**:
 - *(Nur fürs Testen am Computer)* Unter **Redirect URLs** zusätzlich `http://localhost:5173` hinzufügen.
 - **Save**
 
-Das braucht es für den „Passwort zurücksetzen“-Link (siehe unten).
+Das braucht Supabase für Links in E-Mails (z. B. falls du später doch einmal einen Bestätigungs-Link verschickst).
 
 ### 7. Konto für den Nutzer anlegen
 
@@ -124,10 +124,20 @@ Kostenlose Supabase-Projekte werden nach etwa einer Woche ohne Nutzung pausiert.
 
 ## Passwort vergessen?
 
-1. In Supabase **Authentication → Users**, beim Nutzer auf **⋯** klicken und **Send password recovery** wählen.
-2. Er bekommt eine E-Mail mit einem Link. Der Link öffnet die App, und dort erscheint gleich **„Neues Passwort“**.
+Das alte Passwort kann niemand nachschauen, auch du nicht: Supabase speichert es nur verschlüsselt. Du kannst aber direkt ein neues setzen:
 
-Den Nutzer **nicht löschen und neu anlegen**: Dabei würden alle seine Noten mitgelöscht.
+1. In Supabase links auf **SQL Editor → New query**.
+2. Das hier einfügen, **E-Mail** und **neues Passwort** anpassen und auf **Run** klicken:
+   ```sql
+   update auth.users
+   set encrypted_password = extensions.crypt('NeuesPasswort123', extensions.gen_salt('bf')),
+       updated_at = now()
+   where email = 'freund@example.com';
+   ```
+3. Unten muss **„Success. 1 row affected“** stehen. Bei „0 rows“ stimmt die E-Mail nicht (Schreibweise prüfen unter **Authentication → Users**).
+4. Ihm das neue Passwort schicken. Er kann es danach in der App unter **Konto** selbst ändern.
+
+Seine Noten bleiben dabei erhalten. Den Nutzer **nicht löschen und neu anlegen**: Dabei würden alle seine Noten mitgelöscht.
 
 ## Supabase-Projekt pausiert?
 
