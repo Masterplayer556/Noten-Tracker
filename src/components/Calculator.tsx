@@ -62,7 +62,7 @@ export function Calculator({ grades, initialTarget, upcoming }: { grades: Weight
       {upcoming.length > 0 && (
         <div className="border-t border-(--line) pt-3 text-[15px]">
           <div className="font-bold">
-            Noch {upcoming.length} {upcoming.length === 1 ? 'Prüfung' : 'Prüfungen'} bis Semesterende
+            Noch {upcoming.length} {upcoming.length === 1 ? 'Prüfung' : 'Prüfungen'} bis Schuljahresende
           </div>
           <ul className="muted mt-1 text-sm">
             {upcoming.map((e) => (

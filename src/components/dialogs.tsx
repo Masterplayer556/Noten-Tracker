@@ -167,7 +167,7 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
             <input className="input num" inputMode="decimal" required value={weightText} onChange={(e) => setWeightText(e.target.value)} />
           </label>
         </div>
-        <p className="muted text-xs">Der Notenrechner zählt alle kommenden Prüfungen eines Fachs bis zum Semesterende mit.</p>
+        <p className="muted text-xs">Der Notenrechner zählt alle kommenden Prüfungen eines Fachs bis zum Schuljahresende mit.</p>
         {error && <Notice kind="error">{error}</Notice>}
         <div className="flex gap-2 pt-1">
           {existing && (

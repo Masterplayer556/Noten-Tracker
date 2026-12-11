@@ -22,7 +22,7 @@ describe('Notenrechner (Oberfläche)', () => {
 
   it('rechnet mit allen kommenden Prüfungen', () => {
     renderCalc([exam('a', '2026-12-14'), exam('b', '2026-12-20')])
-    expect(screen.getByText(/Noch 2 Prüfungen bis Semesterende/)).toBeTruthy()
+    expect(screen.getByText(/Noch 2 Prüfungen bis Schuljahresende/)).toBeTruthy()
     // (9 + 2x) / 4 = 4.75 → x = 5
     expect(screen.getByText(/Noch 2 Prüfungen → je mindestens/).textContent).toContain('5')
   })

@@ -83,7 +83,7 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
         <select
           className="input w-auto font-semibold"
           value={semester}
-          aria-label="Semester"
+          aria-label="Schuljahr"
           onChange={(e) => void setPref('semester', semesterChoice(e.target.value, current.key))}
         >
           {semesterOptions.map(([key, label]) => (

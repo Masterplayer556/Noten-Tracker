@@ -87,7 +87,7 @@ export function demoSeed(today: DateKey = todayKey()): AllData {
   const [prevStart] = semesterRange(semesterOf(addDays(semStart, -1)).key)
   grades.push(
     g('mathe', addDays(prevStart, 30), 4.5, 'Test Brüche'),
-    g('mathe', addDays(prevStart, 90), 5, 'Semesterprüfung', 2),
+    g('mathe', addDays(prevStart, 90), 5, 'Schlussprüfung', 2),
     g('deutsch', addDays(prevStart, 45), 5, 'Diktat'),
     g('englisch', addDays(prevStart, 60), 4, 'Vocabulary'),
   )
@@ -97,7 +97,7 @@ export function demoSeed(today: DateKey = todayKey()): AllData {
     { id: 'demo-e2', subject_id: 'mathe', title: 'Test Wahrscheinlichkeit', date: addDays(today, 5), weight: 1 },
     { id: 'demo-e3', subject_id: 'englisch', title: 'Vocabulary Unit 5', date: addDays(today, 7), weight: 1 },
     { id: 'demo-e4', subject_id: 'englisch', title: 'Writing', date: addDays(today, 18), weight: 1 },
-    { id: 'demo-e5', subject_id: 'mathe', title: 'Semesterprüfung', date: addDays(today, 30), weight: 2 },
+    { id: 'demo-e5', subject_id: 'mathe', title: 'Schlussprüfung', date: addDays(today, 30), weight: 2 },
   ]
 
   const prefs: Prefs = { targets: { gesamt: 5, mathe: 5, englisch: 4.5 } }

@@ -10,7 +10,7 @@ Basiert auf dem Noten-Tab von Kalender-CC, aber ohne Kalender und ohne BM-Einsch
 - **Noten** pro Fach: Note 1–6, Gewicht, Datum und Titel
 - **Schnitt pro Fach** (gewichtet) und **Zeugnisnote**, auf halbe Noten gerundet (4.25 → 4.5)
 - **Gesamtschnitt** = Durchschnitt der gerundeten Zeugnisnoten (ungerundet steht daneben)
-- **Semester-Auswahl**: 1. Semester Aug–Jan, 2. Semester Feb–Jul, oder „Alle Noten“
+- **Schuljahr-Auswahl**: 1. Schuljahr Aug–Jan, 2. Schuljahr Feb–Jul, oder „Alle Noten“
 - **Ziele** pro Fach und für den Gesamtschnitt:
   - Fach: „Welche Note brauche ich in der nächsten Prüfung?“ Für eine 5 im Zeugnis reicht ein Schnitt von 4.75, deshalb wird mit Ziel − 0.25 gerechnet.
   - Gesamtschnitt: „Es fehlen noch 2 halbe Noten“, mit den Fächern, die am nächsten an der nächsten halben Note sind
