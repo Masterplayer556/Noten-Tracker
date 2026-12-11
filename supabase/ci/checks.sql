@@ -4,50 +4,56 @@
 -- =====================================================================
 \set ON_ERROR_STOP 1
 
--- 1. Jede Tabelle in public hat RLS, anon hat keine Rechte, niemand darf TRUNCATE
+-- 0. anon darf das Schema gar nicht benutzen
+do $$
+begin
+  if has_schema_privilege('anon', 'noten_tracker', 'usage') then raise exception 'anon darf ins Schema noten_tracker'; end if;
+end $$;
+
+-- 1. Jede Tabelle im Schema hat RLS, anon hat keine Rechte, niemand darf TRUNCATE
 do $$
 declare t record;
 begin
   for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-           where n.nspname = 'public' and c.relkind = 'r' loop
-    if not (select relrowsecurity from pg_class where relname = t.relname and relnamespace = 'public'::regnamespace) then
+           where n.nspname = 'noten_tracker' and c.relkind = 'r' loop
+    if not (select relrowsecurity from pg_class where relname = t.relname and relnamespace = 'noten_tracker'::regnamespace) then
       raise exception 'Tabelle % hat kein RLS', t.relname;
     end if;
-    if has_table_privilege('anon', 'public.' || t.relname, 'select') then
+    if has_table_privilege('anon', 'noten_tracker.' || t.relname, 'select') then
       raise exception 'anon darf % lesen', t.relname;
     end if;
-    if has_table_privilege('authenticated', 'public.' || t.relname, 'truncate') then
+    if has_table_privilege('authenticated', 'noten_tracker.' || t.relname, 'truncate') then
       raise exception 'authenticated darf % leeren (TRUNCATE)', t.relname;
     end if;
   end loop;
 end $$;
 
 -- 2. Zwei Benutzer: B sieht nichts von A und kann nichts von A ändern
-insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
+insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b'), ('00000000-0000-0000-0000-00000000000c');
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
-insert into public.subjects (id, name) values ('11111111-1111-1111-1111-111111111111', 'Mathe');
-insert into public.grades (subject_id, title, date, grade, weight) values ('11111111-1111-1111-1111-111111111111', 'Test 1', '2026-12-01', 4.75, 2);
-insert into public.exams (subject_id, title, date) values ('11111111-1111-1111-1111-111111111111', 'Test 2', '2026-12-20');
-insert into public.user_prefs (data) values ('{"targets": {"gesamt": 5}}');
+insert into noten_tracker.subjects (id, name) values ('11111111-1111-1111-1111-111111111111', 'Mathe');
+insert into noten_tracker.grades (subject_id, title, date, grade, weight) values ('11111111-1111-1111-1111-111111111111', 'Test 1', '2026-12-01', 4.75, 2);
+insert into noten_tracker.exams (subject_id, title, date) values ('11111111-1111-1111-1111-111111111111', 'Test 2', '2026-12-20');
+insert into noten_tracker.user_prefs (data) values ('{"targets": {"gesamt": 5}}');
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 do $$
 begin
-  if (select count(*) from public.subjects) + (select count(*) from public.grades)
-     + (select count(*) from public.exams) + (select count(*) from public.user_prefs) <> 0 then
+  if (select count(*) from noten_tracker.subjects) + (select count(*) from noten_tracker.grades)
+     + (select count(*) from noten_tracker.exams) + (select count(*) from noten_tracker.user_prefs) <> 0 then
     raise exception 'Benutzer B sieht Daten von A';
   end if;
-  update public.grades set grade = 1;
-  delete from public.subjects;
+  update noten_tracker.grades set grade = 1;
+  delete from noten_tracker.subjects;
 end $$;
 
 -- B darf keine Note in das Fach von A eintragen (Fremdschlüssel prüft Fach + Benutzer)
 do $$
 begin
   begin
-    insert into public.grades (subject_id, title, date, grade) values ('11111111-1111-1111-1111-111111111111', 'fremd', '2026-12-01', 6);
+    insert into noten_tracker.grades (subject_id, title, date, grade) values ('11111111-1111-1111-1111-111111111111', 'fremd', '2026-12-01', 6);
     raise exception 'B konnte eine Note in das Fach von A eintragen';
   exception when foreign_key_violation then null;
   end;
@@ -57,8 +63,8 @@ end $$;
 do $$
 begin
   begin
-    insert into public.subjects (name) values ('Deutsch');
-    insert into public.grades (subject_id, title, date, grade) select id, 'x', '2026-12-01', 6.5 from public.subjects limit 1;
+    insert into noten_tracker.subjects (name) values ('Deutsch');
+    insert into noten_tracker.grades (subject_id, title, date, grade) select id, 'x', '2026-12-01', 6.5 from noten_tracker.subjects limit 1;
     raise exception 'Note 6.5 wurde akzeptiert';
   exception when check_violation then null;
   end;
@@ -68,14 +74,27 @@ end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 do $$
 begin
-  if (select grade from public.grades where title = 'Test 1') <> 4.75 then raise exception 'B hat die Note von A geändert'; end if;
-  if (select count(*) from public.subjects) <> 1 then raise exception 'Fach von A fehlt'; end if;
+  if (select grade from noten_tracker.grades where title = 'Test 1') <> 4.75 then raise exception 'B hat die Note von A geändert'; end if;
+  if (select count(*) from noten_tracker.subjects) <> 1 then raise exception 'Fach von A fehlt'; end if;
   -- Fach löschen → Noten und Prüfungen verschwinden mit
-  delete from public.subjects;
-  if (select count(*) from public.grades) + (select count(*) from public.exams) <> 0 then
+  delete from noten_tracker.subjects;
+  if (select count(*) from noten_tracker.grades) + (select count(*) from noten_tracker.exams) <> 0 then
     raise exception 'Noten/Prüfungen wurden beim Löschen des Fachs nicht mitgelöscht';
   end if;
 end $$;
+
+-- 3. Anonymer Gast (is_anonymous = true): darf nichts anlegen
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+set request.jwt.claims = '{"is_anonymous": true}';
+do $$
+begin
+  begin
+    insert into noten_tracker.subjects (name) values ('Gast');
+    raise exception 'Ein anonymer Gast konnte ein Fach anlegen';
+  exception when insufficient_privilege then null; -- RLS verweigert
+  end;
+end $$;
+reset request.jwt.claims;
 
 reset role;
 \echo 'Alle Prüfungen bestanden.'

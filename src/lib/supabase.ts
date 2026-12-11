@@ -7,8 +7,12 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 /** false, wenn die Werte fehlen – dann zeigt die App eine Einrichtungs-Hilfe. */
 export const supabaseConfigured = Boolean(url?.trim() && anonKey?.trim())
 
+/** Eigenes Schema in der Datenbank (das Supabase-Projekt kann mit anderen Apps geteilt sein) */
+export const DB_SCHEMA = 'noten_tracker'
+
 export const supabase = createClient(url?.trim() || 'http://localhost', anonKey?.trim() || 'fehlt', {
   auth: { persistSession: true, autoRefreshToken: true },
+  db: { schema: DB_SCHEMA },
 })
 
 /** Technische Fehlermeldungen in verständliches Deutsch übersetzen. */
@@ -22,6 +26,8 @@ export function friendlyError(err: unknown): string {
   if (/new password should be different/i.test(msg)) return 'Das neue Passwort muss anders sein als das alte.'
   if (/password should be at least/i.test(msg)) return 'Das Passwort ist zu kurz (mindestens 6 Zeichen).'
   if (/jwt|refresh token|session (missing|expired)/i.test(msg)) return 'Deine Anmeldung ist abgelaufen. Bitte ab- und wieder anmelden.'
+  if (/invalid schema|schema must be one of|PGRST106/i.test(msg))
+    return 'Das Schema „noten_tracker“ ist in Supabase noch nicht freigegeben: Project Settings → Data API → Exposed schemas (siehe README).'
   if (/could not find the table|relation .* does not exist/i.test(msg))
     return 'Die Datenbank ist noch nicht eingerichtet: Führe supabase/migrations/001_init.sql im Supabase SQL Editor aus (siehe README).'
   if (/rate limit/i.test(msg)) return 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.'

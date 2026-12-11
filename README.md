@@ -34,31 +34,27 @@ Jeder sieht nur seine eigenen Daten (Row Level Security in Supabase).
 
 ## Einrichtung (für dich, einmalig, ca. 20 Minuten)
 
-### 1. Supabase-Projekt anlegen
+### 1. Supabase-Projekt wählen
 
-1. Gehe auf **https://supabase.com** und klicke auf **Start your project**. Melde dich an, am einfachsten mit **Continue with GitHub**.
-2. Klicke auf **New project**.
-   - **Project name:** `noten-tracker`
-   - **Database Password:** auf **Generate a password** klicken und das Passwort im Passwort-Manager speichern. Die App braucht es nicht.
-   - **Region:** `Central EU (Zurich)`, falls angeboten, sonst `Central EU (Frankfurt)`
-   - Klicke auf **Create new project** und warte 1–2 Minuten.
+Alles vom Noten-Tracker liegt im eigenen Schema **`noten_tracker`**. Du kannst also ein **bestehendes Projekt mitbenutzen** (z. B. eines, in dem schon andere Apps laufen) oder ein neues anlegen:
 
-> Im kostenlosen Plan sind **2 aktive Projekte** erlaubt. Hast du schon zwei (z. B. für Kalender-CC), musst du eines pausieren oder dort ein Upgrade machen.
+- **Bestehendes Projekt:** auf **https://supabase.com/dashboard** öffnen und weiter mit Schritt 2.
+- **Neues Projekt:** **New project** → Name `noten-tracker`, **Generate a password** (im Passwort-Manager speichern), Region `Central EU (Zurich)` oder `Central EU (Frankfurt)` → **Create new project** und 1–2 Minuten warten. Im kostenlosen Plan sind 2 aktive Projekte erlaubt.
 
-### 2. Datenbank einrichten (Tabellen anlegen)
+### 2. Datenbank einrichten
 
-1. Klicke links auf **SQL Editor** (Symbol `>_`) und dann auf **+ / New query**.
-2. Öffne hier im Repository [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql), klicke auf **Raw**, markiere alles (Ctrl/Cmd + A) und kopiere es.
-3. Füge den Text im SQL Editor ein und klicke auf **Run** (oder Ctrl/Cmd + Enter).
-4. Unten sollte **„Success. No rows returned“** stehen.
+1. Links **SQL Editor** (Symbol `>_`) → **+ / New query**.
+2. Hier im Repository [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) öffnen → **Raw** → alles kopieren → im SQL Editor einfügen → **Run**. Unten muss „Success“ stehen.
    - Fragt Supabase nach einer „destructive operation“: Das kommt von den `revoke`-Zeilen, die Rechte *entfernen*. Mit **Run this query** bestätigen.
-5. Kontrolle: Links unter **Table Editor** gibt es jetzt `subjects`, `grades`, `exams` und `user_prefs`. Bei keiner steht ein rotes „Unrestricted“.
+3. Dasselbe mit [`supabase/migrations/002_block_anonymous.sql`](supabase/migrations/002_block_anonymous.sql). Das sperrt anonyme Gäste aus, falls eine andere App im Projekt solche erlaubt.
+4. **Schema freigeben:** **Project Settings → Data API** (bzw. **API**) → bei **Exposed schemas** `noten_tracker` hinzufügen → **Save**. Ohne diesen Schritt meldet die App „Schema noch nicht freigegeben“.
 
-### 3. Login einstellen (keine fremden Anmeldungen)
+### 3. Login einstellen
 
-1. Klicke links auf **Authentication** und dann auf **Sign In / Providers**.
-2. **Email** muss aktiviert sein (ist es normalerweise).
-3. Schalte **Allow new users to sign up** **aus** und klicke auf **Save**. Damit kann niemand selbst ein Konto erstellen, auch nicht über die Supabase-Schnittstelle.
+Unter **Authentication → Sign In / Providers** muss **Email** aktiviert sein.
+
+- **Eigenes Projekt nur für den Noten-Tracker:** **Allow new users to sign up** ausschalten. Dann kann niemand selbst ein Konto erstellen.
+- **Geteiltes Projekt:** Die Einstellung gilt für **alle Apps im Projekt**. Nur ausschalten, wenn keine andere App Registrierungen braucht. Die App selbst hat sowieso keinen „Registrieren“-Knopf.
 
 ### 4. Schlüssel kopieren
 
@@ -81,23 +77,22 @@ Jeder sieht nur seine eigenen Daten (Row Level Security in Supabase).
 
 Ab jetzt wird die App bei jedem Push auf `main` automatisch neu veröffentlicht.
 
-### 6. Adresse in Supabase eintragen
+### 6. Adresse in Supabase eintragen (optional)
 
-In Supabase **Authentication → URL Configuration**:
-- **Site URL:** der Link aus Schritt 5, z. B. `https://dein-github-name.github.io/Noten-Tracker/`
-- *(Nur fürs Testen am Computer)* Unter **Redirect URLs** zusätzlich `http://localhost:5173` hinzufügen.
-- **Save**
-
-Das braucht Supabase für Links in E-Mails (z. B. falls du später doch einmal einen Bestätigungs-Link verschickst).
+Die App verschickt keine E-Mails (Konten legst du an, Passwörter setzt du selbst, siehe unten). Willst du trotzdem Links aus Supabase-E-Mails nutzen: **Authentication → URL Configuration → Redirect URLs → Add URL** mit dem Link aus Schritt 5. Bei einem geteilten Projekt die **Site URL nicht ändern**, die gehört der anderen App.
 
 ### 7. Konto für den Nutzer anlegen
+
+Von ihm brauchst du nur **seine E-Mail-Adresse**. Das Start-Passwort wählst du selbst.
 
 1. In Supabase **Authentication → Users → Add user → Create new user**.
 2. **E-Mail** und ein **Start-Passwort** eintragen (mindestens 6 Zeichen).
 3. **Auto Confirm User** angehakt lassen, dann muss er keine E-Mail bestätigen.
 4. **Create user**.
 
-Willst du selbst auch testen, lege dir auf dieselbe Weise ein eigenes Konto an. Die Daten sind getrennt.
+Willst du selbst auch testen, lege dir auf dieselbe Weise ein eigenes Konto an, oder nimm dein bestehendes Konto aus dem Projekt. Die Daten sind getrennt.
+
+> **Geteiltes Projekt:** Konten gelten für alle Apps im Projekt. Mit seinem Konto könnte er sich also auch in einer anderen App dieses Projekts anmelden, falls er deren Link kennt. Er sähe dort nur seine eigenen (leeren) Daten, nie deine.
 
 ### 8. Link und Zugangsdaten weitergeben
 
@@ -180,4 +175,4 @@ tests/                 Tests
 
 ### Datenbank später erweitern
 
-Neue Änderungen kommen als **neue Datei** dazu (`002_….sql`, `003_….sql`, …), nie durch Ändern von `001_init.sql`. Jede neue Datei einmal im Supabase SQL Editor ausführen. Bestehende Daten bleiben erhalten.
+Neue Änderungen kommen als **neue Datei** dazu (`003_….sql`, `004_….sql`, …), nie durch Ändern von `001_init.sql`. Jede neue Datei einmal im Supabase SQL Editor ausführen. Bestehende Daten bleiben erhalten.

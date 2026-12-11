@@ -16,9 +16,14 @@ create function auth.uid() returns uuid
 language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 
-grant usage on schema public, auth to anon, authenticated;
-grant execute on function auth.uid() to anon, authenticated;
+-- Wie Supabase: alle Angaben der Anmeldung (z. B. is_anonymous für Gäste)
+create function auth.jwt() returns jsonb
+language sql stable
+as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 
--- Wie bei Supabase: Neue Tabellen in public bekommen automatisch ALLE Rechte.
+grant usage on schema public, auth to anon, authenticated;
+grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
+
+-- Wie bei Supabase: Neue Tabellen bekommen automatisch ALLE Rechte (auch in neuen Schemas).
 -- Genau deshalb muss die Migration selbst revoke/grant enthalten.
-alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges grant all on tables to anon, authenticated;

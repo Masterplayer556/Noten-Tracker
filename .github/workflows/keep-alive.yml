@@ -28,8 +28,9 @@ jobs:
           fi
           URL="$(printf '%s' "$URL" | tr -d '[:space:]')"; URL="${URL%/}"
           KEY="$(printf '%s' "$KEY" | tr -d '[:space:]')"
-          # Ohne Anmeldung lehnt die Datenbank ab (401) – gewollt, die Daten sind durch RLS geschützt.
-          status=$(curl -sS -o /dev/null -w '%{http_code}' -H "apikey: $KEY" "$URL/rest/v1/subjects?select=id&limit=1") || true
+          # Ohne Anmeldung lehnt die Datenbank ab (401/406) – gewollt, die Daten sind geschützt.
+          status=$(curl -sS -o /dev/null -w '%{http_code}' -H "apikey: $KEY" -H "Accept-Profile: noten_tracker" \
+            "$URL/rest/v1/subjects?select=id&limit=1") || true
           echo "Antwort von Supabase: $status"
           if [ "$status" = "000" ] || [ "$status" -ge 500 ]; then
             echo "::error::Supabase nicht erreichbar (Projekt pausiert?). Siehe README: 'Supabase-Projekt pausiert?'"
