@@ -1,0 +1,284 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource/spline-sans-mono/400.css';
+@import '@fontsource/spline-sans-mono/500.css';
+@import '@fontsource/spline-sans-mono/700.css';
+
+/*
+  Design "Heft": kariertes Papier, Tinte in Blau, Noten als Stempel, Textmarker für Überschriften.
+  Dunkel (automatisch nach Systemeinstellung): "Wandtafel" – Schiefergrün, Kreideweiss, Kreidegelb.
+*/
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+:root {
+  color-scheme: light;
+  --paper: #f6f4ec;
+  --grid: rgb(47 75 216 / 0.075);
+  --surface: #fffefa;
+  --surface-2: #f3f1e8;
+  --ink: #1b1f2e;
+  --muted: #5e6374;
+  --line: #dcd8ca;
+  --accent: #2f4bd8; /* Tinte */
+  --accent-ink: #ffffff;
+  --accent-text: #2a43c4;
+  --margin: #e06a6e; /* roter Heftrand */
+  --marker: rgb(255 222 89 / 0.7); /* Textmarker */
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.04), 0 10px 28px -20px rgb(27 31 46 / 0.45);
+
+  --great: #11693d;
+  --great-bg: #e1f3e8;
+  --good: #2f7d33;
+  --good-bg: #ecf6df;
+  --ok: #96600a;
+  --ok-bg: #fdf0d2;
+  --bad: #c0262d;
+  --bad-bg: #fde4e3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #18221f;
+    --grid: rgb(255 255 255 / 0.035);
+    --surface: #212d29;
+    --surface-2: #1b2522;
+    --ink: #eef2ea; /* Kreide */
+    --muted: #a3afa8;
+    --line: #36443f;
+    --accent: #f2d36b; /* Kreidegelb */
+    --accent-ink: #18221f;
+    --accent-text: #f2d36b;
+    --margin: #e88b8e;
+    --marker: rgb(242 211 107 / 0.28);
+    --shadow: 0 1px 0 rgb(255 255 255 / 0.03), 0 12px 30px -20px rgb(0 0 0 / 0.8);
+
+    --great: #8fe0ad;
+    --great-bg: rgb(80 200 130 / 0.16);
+    --good: #c2e58f;
+    --good-bg: rgb(160 220 100 / 0.14);
+    --ok: #f5c96a;
+    --ok-bg: rgb(245 190 80 / 0.15);
+    --bad: #ff9a93;
+    --bad-bg: rgb(255 110 100 / 0.16);
+  }
+}
+
+@theme {
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background-color: var(--paper);
+  /* Karo-Raster wie im Heft */
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  /* Ein Blatt Papier (Karte) */
+  .sheet {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .sheet-2 {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+
+  /* Heftrand: rote Linie links (für die Gesamtschnitt-Karte) */
+  .margin-rule {
+    position: relative;
+  }
+  .margin-rule::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 18px;
+    width: 0;
+    border-left: 2px solid var(--margin);
+    opacity: 0.55;
+  }
+
+  /* Textmarker hinter Überschriften */
+  .marker {
+    background: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%);
+    padding: 0 0.15em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .muted {
+    color: var(--muted);
+  }
+  .ink-accent {
+    color: var(--accent-text);
+  }
+
+  .label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px; /* verhindert Zoom auf dem iPhone */
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.08s, background-color 0.15s, border-color 0.15s;
+  }
+  :is(.btn, .btn-primary, .btn-secondary, .btn-danger):active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  :is(.btn, .btn-primary, .btn-secondary, .btn-danger):disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .btn-secondary {
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+  .btn-danger {
+    color: var(--bad);
+    border: 1.5px solid color-mix(in srgb, var(--bad) 40%, transparent);
+  }
+
+  .chip {
+    display: inline-flex;
+    min-height: 2.25rem;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.75rem;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  /* Noten-Farben */
+  .tone-great {
+    color: var(--great);
+    background: var(--great-bg);
+  }
+  .tone-good {
+    color: var(--good);
+    background: var(--good-bg);
+  }
+  .tone-ok {
+    color: var(--ok);
+    background: var(--ok-bg);
+  }
+  .tone-bad {
+    color: var(--bad);
+    background: var(--bad-bg);
+  }
+
+  /* Zeugnisnote als Stempel: Rahmen in Notenfarbe, leicht schräg */
+  .stamp {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 2.5px solid currentColor;
+    border-radius: 10px;
+    transform: rotate(-4deg);
+    font-family: var(--font-mono);
+    font-weight: 500;
+    line-height: 1;
+  }
+}
+
+/* Graph: Linie zeichnet sich beim Erscheinen */
+.chart-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: chart-draw 0.9s ease-out forwards;
+}
+@keyframes chart-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.35s ease-out both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-draw,
+  .fade-in {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

@@ -1,0 +1,37 @@
+# Hält das kostenlose Supabase-Projekt wach: Supabase pausiert Projekte nach etwa einer Woche ohne Zugriffe.
+# Dieser Workflow schickt alle 3 Tage eine kleine Anfrage. Braucht die Secrets VITE_SUPABASE_URL und
+# VITE_SUPABASE_ANON_KEY (siehe README, Schritt 6). Ohne Secrets macht er nichts.
+#
+# Ist das Projekt trotzdem pausiert, schlägt der Workflow fehl – dann kommt eine E-Mail von GitHub.
+
+name: Supabase wach halten
+
+on:
+  schedule:
+    - cron: '23 5 */3 * *' # alle 3 Tage um 05:23 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Datenbank anfragen
+        env:
+          URL: ${{ secrets.VITE_SUPABASE_URL }}
+          KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "::notice::Secrets fehlen – nichts zu tun (siehe README, Schritt 6)."
+            exit 0
+          fi
+          URL="$(printf '%s' "$URL" | tr -d '[:space:]')"; URL="${URL%/}"
+          KEY="$(printf '%s' "$KEY" | tr -d '[:space:]')"
+          # Ohne Anmeldung lehnt die Datenbank ab (401) – gewollt, die Daten sind durch RLS geschützt.
+          status=$(curl -sS -o /dev/null -w '%{http_code}' -H "apikey: $KEY" "$URL/rest/v1/subjects?select=id&limit=1") || true
+          echo "Antwort von Supabase: $status"
+          if [ "$status" = "000" ] || [ "$status" -ge 500 ]; then
+            echo "::error::Supabase nicht erreichbar (Projekt pausiert?). Siehe README: 'Supabase-Projekt pausiert?'"
+            exit 1
+          fi
