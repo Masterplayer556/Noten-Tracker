@@ -13,8 +13,8 @@ export function SetupView() {
             Publishable Key eintragen. Danach <code>npm run dev</code> neu starten.
           </li>
           <li>
-            <strong>Beim Hosting (Vercel):</strong> Unter Settings → Environment Variables <code>VITE_SUPABASE_URL</code> und{' '}
-            <code>VITE_SUPABASE_ANON_KEY</code> eintragen und neu veröffentlichen (Redeploy).
+            <strong>Auf GitHub Pages:</strong> Im Repository unter Settings → Secrets and variables → Actions die Secrets{' '}
+            <code>VITE_SUPABASE_URL</code> und <code>VITE_SUPABASE_ANON_KEY</code> anlegen und den Workflow „Veröffentlichen“ neu starten.
           </li>
         </ol>
         <p className="muted text-sm">Schritt für Schritt erklärt im README.</p>

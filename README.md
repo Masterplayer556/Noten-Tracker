@@ -23,92 +23,115 @@ Jeder sieht nur seine eigenen Daten (Row Level Security in Supabase).
 
 ---
 
-## Einrichtung (einmalig, ca. 20 Minuten)
+## So ist es gedacht
 
-Du brauchst:
-- ein **GitHub-Konto** (du hast Zugriff auf dieses Repository)
-- ein **Supabase-Konto** (kostenlos) für Datenbank und Login
-- ein **Vercel-Konto** (kostenlos) zum Veröffentlichen der App
+- **Du** richtest alles einmal ein: Supabase (Datenbank + Login), GitHub Pages (die Webseite) und das Konto für den Nutzer.
+- **Der Nutzer** bekommt nur den **Link** und seine **Zugangsdaten**. Er meldet sich einmal an und bleibt danach auf dem Gerät angemeldet.
+- In der App kann sich **niemand selbst registrieren**. Konten legst nur du im Supabase-Dashboard an.
+- Der Code ist öffentlich, die Noten nicht: Die liegen geschützt in Supabase, und jeder sieht nur seine eigenen.
 
-> **Warum Vercel und nicht GitHub Pages?** Das Repository ist privat. GitHub Pages gibt es im kostenlosen Plan nur für öffentliche Repositorys, Vercel funktioniert auch mit privaten.
+---
+
+## Einrichtung (für dich, einmalig, ca. 20 Minuten)
 
 ### 1. Supabase-Projekt anlegen
 
 1. Gehe auf **https://supabase.com** und klicke auf **Start your project**. Melde dich an, am einfachsten mit **Continue with GitHub**.
 2. Klicke auf **New project**.
-   - **Organization:** die vorgeschlagene (deine eigene) lassen
    - **Project name:** `noten-tracker`
-   - **Database Password:** auf **Generate a password** klicken und das Passwort z. B. im Passwort-Manager speichern. Die App braucht es nicht, aber du brauchst es vielleicht später.
-   - **Region:** `Central EU (Frankfurt)` oder `Central EU (Zurich)`, falls angeboten
-   - Klicke auf **Create new project** und warte 1–2 Minuten, bis das Projekt bereit ist.
+   - **Database Password:** auf **Generate a password** klicken und das Passwort im Passwort-Manager speichern. Die App braucht es nicht.
+   - **Region:** `Central EU (Zurich)`, falls angeboten, sonst `Central EU (Frankfurt)`
+   - Klicke auf **Create new project** und warte 1–2 Minuten.
+
+> Im kostenlosen Plan sind **2 aktive Projekte** erlaubt. Hast du schon zwei (z. B. für Kalender-CC), musst du eines pausieren oder dort ein Upgrade machen.
 
 ### 2. Datenbank einrichten (Tabellen anlegen)
 
-1. Klicke links in der Leiste auf **SQL Editor** (Symbol mit `>_`).
-2. Klicke oben auf **+** bzw. **New query** (leere Abfrage).
-3. Öffne hier im Repository die Datei [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql). Klicke auf **Raw**, markiere alles (Ctrl/Cmd + A) und kopiere es.
-4. Füge den Text im SQL Editor ein und klicke unten rechts auf **Run** (oder Ctrl/Cmd + Enter).
-5. Unten sollte **„Success. No rows returned“** stehen.
-   - Falls Supabase fragt, ob du eine „destructive operation“ ausführen willst: Das kommt von den `revoke`-Zeilen, die Rechte *entfernen*. Mit **Run this query** bestätigen.
-6. Kontrolle: Links auf **Table Editor** klicken. Dort gibt es jetzt `subjects`, `grades`, `exams` und `user_prefs`. Bei jeder Tabelle steht **kein** rotes „RLS disabled“/„Unrestricted“.
+1. Klicke links auf **SQL Editor** (Symbol `>_`) und dann auf **+ / New query**.
+2. Öffne hier im Repository [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql), klicke auf **Raw**, markiere alles (Ctrl/Cmd + A) und kopiere es.
+3. Füge den Text im SQL Editor ein und klicke auf **Run** (oder Ctrl/Cmd + Enter).
+4. Unten sollte **„Success. No rows returned“** stehen.
+   - Fragt Supabase nach einer „destructive operation“: Das kommt von den `revoke`-Zeilen, die Rechte *entfernen*. Mit **Run this query** bestätigen.
+5. Kontrolle: Links unter **Table Editor** gibt es jetzt `subjects`, `grades`, `exams` und `user_prefs`. Bei keiner steht ein rotes „Unrestricted“.
 
-### 3. Login einstellen
+### 3. Login einstellen (keine fremden Anmeldungen)
 
-1. Klicke links auf **Authentication** und dann auf **Sign In / Providers** (bzw. **Providers**).
-2. **Email** muss aktiviert sein (ist es normalerweise schon).
-3. **Confirm email**:
-   - **An** (empfohlen): Nach der Registrierung kommt eine E-Mail mit einem Bestätigungslink.
-   - **Aus**: Man ist sofort angemeldet. Bequemer, wenn nur du die App nutzt.
-4. Die **URL Configuration** kommt in Schritt 5, sobald die App eine Adresse hat.
+1. Klicke links auf **Authentication** und dann auf **Sign In / Providers**.
+2. **Email** muss aktiviert sein (ist es normalerweise).
+3. Schalte **Allow new users to sign up** **aus** und klicke auf **Save**. Damit kann niemand selbst ein Konto erstellen, auch nicht über die Supabase-Schnittstelle.
 
 ### 4. Schlüssel kopieren
 
 1. Klicke links unten auf **Project Settings** (Zahnrad).
-2. Unter **Data API** (oder **API**) findest du die **Project URL**, z. B. `https://abcdefghijk.supabase.co`.
-3. Unter **API Keys** findest du den **Publishable key** (`sb_publishable_…`). Bei älteren Projekten heisst er **anon public** (beginnt mit `eyJ…`). Beide funktionieren.
-4. ⚠️ Den **secret** bzw. **service_role**-Schlüssel **niemals** verwenden oder irgendwo eintragen. Er umgeht alle Schutzregeln.
+2. Unter **Data API** (oder **API**) steht die **Project URL**, z. B. `https://abcdefghijk.supabase.co`.
+3. Unter **API Keys** steht der **Publishable key** (`sb_publishable_…`). Bei älteren Projekten heisst er **anon public** (`eyJ…`). Beide funktionieren.
+4. ⚠️ Den **secret**- bzw. **service_role**-Schlüssel **niemals** irgendwo eintragen. Er umgeht alle Schutzregeln.
 
-Die URL und den Publishable key brauchst du gleich. Beide dürfen in der App stehen, sie sind nicht geheim. Geschützt werden die Daten durch Login + RLS.
+### 5. Webseite auf GitHub Pages veröffentlichen
 
-### 5. App veröffentlichen (Vercel)
-
-1. Gehe auf **https://vercel.com/signup** und wähle **Continue with GitHub**. Plan: **Hobby** (kostenlos).
-2. Klicke auf **Add New… → Project**.
-3. Bei **Import Git Repository**: Falls `noten-tracker` nicht in der Liste steht, klicke auf **Adjust GitHub App Permissions** und gib Vercel Zugriff auf das Repository. Dann bei `noten-tracker` auf **Import** klicken.
-4. **Framework Preset:** `Vite` (wird automatisch erkannt). Build Command und Output Directory so lassen (`npm run build`, `dist`).
-5. Klappe **Environment Variables** auf und trage zwei Variablen ein:
+1. **Secrets eintragen:** Im Repository auf GitHub **Settings → Secrets and variables → Actions → New repository secret**. Lege zwei Secrets an:
    | Name | Wert |
    |---|---|
-   | `VITE_SUPABASE_URL` | deine Project URL aus Schritt 4 |
-   | `VITE_SUPABASE_ANON_KEY` | dein Publishable key aus Schritt 4 |
-6. Klicke auf **Deploy**. Nach etwa einer Minute ist die App online, z. B. unter `https://noten-tracker-xyz.vercel.app`. Kopiere diese Adresse.
-7. **Zurück in Supabase:** **Authentication → URL Configuration**
-   - **Site URL:** deine Vercel-Adresse, z. B. `https://noten-tracker-xyz.vercel.app`
-   - Unter **Redirect URLs** auf **Add URL** klicken und `http://localhost:5173` eintragen (nur nötig, wenn du am Computer testest)
-   - **Save**
+   | `VITE_SUPABASE_URL` | Project URL aus Schritt 4 |
+   | `VITE_SUPABASE_ANON_KEY` | Publishable key aus Schritt 4 |
+2. **Pages aktivieren:** **Settings → Pages**, bei **Build and deployment → Source** den Eintrag **GitHub Actions** wählen.
+3. **Haupt-Branch:** Unter **Settings → General → Default branch** muss `main` stehen. Falls dort ein anderer Branch steht, mit dem Pfeil-Symbol auf `main` umstellen. GitHub Pages veröffentlicht nur vom Haupt-Branch aus.
+4. **Veröffentlichen:** Tab **Actions → „Veröffentlichen“ → Run workflow** (Branch `main`). Nach 1–2 Minuten ist die App online unter
+   **`https://DEIN-GITHUB-NAME.github.io/Noten-Tracker/`**. Den genauen Link zeigt **Settings → Pages** oben an.
 
-Ab jetzt veröffentlicht Vercel die App bei jedem Push auf den Haupt-Branch automatisch neu.
+Ab jetzt wird die App bei jedem Push auf `main` automatisch neu veröffentlicht.
 
-> **Variablen vergessen oder falsch?** Dann zeigt die App „Fast fertig“. In Vercel unter **Settings → Environment Variables** korrigieren und danach unter **Deployments** beim neuesten Eintrag **⋯ → Redeploy** wählen. Die Werte werden beim Bauen eingesetzt, deshalb braucht es den Redeploy.
+### 6. Adresse in Supabase eintragen
 
-### 6. Konto erstellen und absichern
+In Supabase **Authentication → URL Configuration**:
+- **Site URL:** der Link aus Schritt 5, z. B. `https://dein-github-name.github.io/Noten-Tracker/`
+- *(Nur fürs Testen am Computer)* Unter **Redirect URLs** zusätzlich `http://localhost:5173` hinzufügen.
+- **Save**
 
-1. Öffne die App und tippe auf **„Noch kein Konto? Konto erstellen“**. Gib E-Mail und Passwort ein (mindestens 6 Zeichen).
-2. Falls „Confirm email“ an ist: Link in der E-Mail öffnen, dann anmelden.
-3. **Wichtig:** Wenn alle, die die App nutzen sollen, ein Konto haben, in Supabase unter **Authentication → Sign In / Providers** die Option **Allow new users to sign up** ausschalten. Dann kann sich niemand Fremdes registrieren.
-4. *(Optional, empfohlen)* **Supabase wach halten:** Kostenlose Supabase-Projekte werden nach etwa einer Woche ohne Nutzung pausiert. Das Repository enthält einen Workflow, der alle 3 Tage kurz anklopft. Dafür auf GitHub im Repository **Settings → Secrets and variables → Actions → New repository secret** zwei Secrets anlegen: `VITE_SUPABASE_URL` und `VITE_SUPABASE_ANON_KEY` (gleiche Werte wie bei Vercel).
+Das braucht es für den „Passwort zurücksetzen“-Link (siehe unten).
 
-### 7. Auf dem Handy wie eine App installieren
+### 7. Konto für den Nutzer anlegen
 
-- **iPhone/iPad:** In **Safari** die App öffnen → **Teilen** (Quadrat mit Pfeil) → **Zum Home-Bildschirm** → **Hinzufügen**. Danach in der installierten App **einmal anmelden**, denn sie hat einen eigenen Speicher.
-- **Android:** In Chrome öffnen → Menü **⋮** → **App installieren** bzw. **Zum Startbildschirm hinzufügen**.
+1. In Supabase **Authentication → Users → Add user → Create new user**.
+2. **E-Mail** und ein **Start-Passwort** eintragen (mindestens 6 Zeichen).
+3. **Auto Confirm User** angehakt lassen, dann muss er keine E-Mail bestätigen.
+4. **Create user**.
+
+Willst du selbst auch testen, lege dir auf dieselbe Weise ein eigenes Konto an. Die Daten sind getrennt.
+
+### 8. Link und Zugangsdaten weitergeben
+
+Schick ihm den Link, seine E-Mail und das Start-Passwort, am besten zusammen mit dem Abschnitt **„Für den Nutzer“** unten.
+
+### 9. Supabase wach halten (automatisch)
+
+Kostenlose Supabase-Projekte werden nach etwa einer Woche ohne Nutzung pausiert. Der Workflow **„Supabase wach halten“** fragt alle 3 Tage kurz an. Er nutzt die Secrets aus Schritt 5, du musst also nichts weiter tun. Ist das Projekt trotzdem einmal pausiert, schickt GitHub dir eine E-Mail (siehe „Supabase-Projekt pausiert?“).
 
 ---
 
+## Für den Nutzer (zum Weiterschicken)
+
+> **Noten-Tracker – so geht's**
+> 1. Öffne den Link, den du bekommen hast.
+> 2. **Als App installieren** (empfohlen, dann bleibst du sicher angemeldet):
+>    - **iPhone/iPad:** In **Safari** → **Teilen** (Quadrat mit Pfeil) → **Zum Home-Bildschirm** → **Hinzufügen**. Danach die App über das neue Symbol öffnen.
+>    - **Android:** In Chrome → Menü **⋮** → **App installieren**.
+> 3. Mit deiner E-Mail und dem Passwort **einmal anmelden**. Danach bleibst du angemeldet.
+> 4. Oben auf **Konto** kannst du dein Passwort ändern. Mach das beim ersten Mal.
+> 5. Unter **Fächer** deine Fächer anlegen, dann mit **+** Noten eintragen.
+
+---
+
+## Passwort vergessen?
+
+1. In Supabase **Authentication → Users**, beim Nutzer auf **⋯** klicken und **Send password recovery** wählen.
+2. Er bekommt eine E-Mail mit einem Link. Der Link öffnet die App, und dort erscheint gleich **„Neues Passwort“**.
+
+Den Nutzer **nicht löschen und neu anlegen**: Dabei würden alle seine Noten mitgelöscht.
+
 ## Supabase-Projekt pausiert?
 
-Wurde die App länger nicht benutzt, pausiert Supabase das Projekt. Die App meldet dann „Keine Verbindung zum Server“.
-Lösung: Auf **https://supabase.com/dashboard** das Projekt öffnen und auf **Restore project** klicken. Nach 1–2 Minuten geht alles wieder, die Daten bleiben erhalten.
+Die App meldet dann „Keine Verbindung zum Server“. Auf **https://supabase.com/dashboard** das Projekt öffnen und **Restore project** klicken. Nach 1–2 Minuten geht alles wieder, die Daten bleiben erhalten.
 
 ---
 

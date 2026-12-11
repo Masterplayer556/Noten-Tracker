@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AuthProvider, useAuth } from './data/AuthProvider'
 import { DataProvider, useData } from './data/DataProvider'
+import { AccountDialog } from './components/AccountDialog'
 import { ExamDialog, GradeDialog, SubjectsDialog, type DialogState } from './components/dialogs'
 import { GradesPage } from './components/GradesPage'
 import { LoginView } from './components/LoginView'
@@ -40,9 +41,14 @@ function Loading() {
 
 function Main({ email }: { email: string }) {
   const { loading, error, subjects, reload } = useData()
-  const { signOut } = useAuth()
+  const { recovery } = useAuth()
   const [dialog, setDialog] = useState<DialogState | null>(null)
+  const [account, setAccount] = useState(false)
   const close = () => setDialog(null)
+  // Über einen "Passwort zurücksetzen"-Link gekommen: gleich das Konto-Fenster öffnen
+  useEffect(() => {
+    if (recovery) setAccount(true)
+  }, [recovery])
 
   return (
     <div className="min-h-dvh">
@@ -53,8 +59,8 @@ function Main({ email }: { email: string }) {
           <button className="btn px-3 text-sm" onClick={() => setDialog({ kind: 'subjects' })}>
             Fächer
           </button>
-          <button className="btn px-3 text-sm" title={email} onClick={() => void signOut()}>
-            Abmelden
+          <button className="btn px-3 text-sm" title={email} onClick={() => setAccount(true)}>
+            Konto
           </button>
           {subjects.length > 0 && (
             <button className="btn-primary hidden px-4 text-sm sm:inline-flex" onClick={() => setDialog({ kind: 'grade' })}>
@@ -87,6 +93,7 @@ function Main({ email }: { email: string }) {
         </button>
       )}
 
+      {account && <AccountDialog email={email} onClose={() => setAccount(false)} />}
       {dialog?.kind === 'grade' && <GradeDialog state={dialog} onClose={close} />}
       {dialog?.kind === 'exam' && <ExamDialog state={dialog} onClose={close} />}
       {dialog?.kind === 'subjects' && <SubjectsDialog onClose={close} />}
