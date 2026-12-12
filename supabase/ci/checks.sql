@@ -146,5 +146,40 @@ begin
   end;
 end $$;
 
+-- 6. Anonymer Gast C sieht in KEINER Tabelle etwas (auch nicht in neuen), obwohl A Daten hat
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into noten_tracker.subjects (name) values ('Mathe');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+set request.jwt.claims = '{"is_anonymous": true}';
+do $$
+declare t record; n bigint;
+begin
+  for t in select c.relname from pg_class c where c.relnamespace = 'noten_tracker'::regnamespace and c.relkind = 'r' and c.relname <> 'members' loop
+    execute format('select count(*) from noten_tracker.%I', t.relname) into n;
+    if n <> 0 then raise exception 'Anonymer Gast sieht Zeilen in %', t.relname; end if;
+  end loop;
+end $$;
+reset request.jwt.claims;
+
 reset role;
+
+-- 7. Regeln für JEDE Tabelle im Schema (auch für künftige): Gäste- und Freischalt-Sperre, nichts "für alle offen"
+do $$
+declare t record;
+begin
+  for t in select c.relname from pg_class c where c.relnamespace = 'noten_tracker'::regnamespace and c.relkind = 'r' and c.relname <> 'members' loop
+    if not exists (select 1 from pg_policies p where p.schemaname = 'noten_tracker' and p.tablename = t.relname
+                   and p.permissive = 'RESTRICTIVE' and p.qual like '%is_anonymous%' and p.with_check like '%is_anonymous%') then
+      raise exception 'Tabelle % hat keine Gäste-Sperre (siehe 002_block_anonymous.sql)', t.relname;
+    end if;
+    if not exists (select 1 from pg_policies p where p.schemaname = 'noten_tracker' and p.tablename = t.relname
+                   and p.permissive = 'RESTRICTIVE' and p.qual like '%members%' and p.with_check like '%members%') then
+      raise exception 'Tabelle % hat keine Freischalt-Sperre (siehe 004_members.sql)', t.relname;
+    end if;
+  end loop;
+  if exists (select 1 from pg_policies p where p.schemaname = 'noten_tracker' and (p.qual = 'true' or p.with_check = 'true')) then
+    raise exception 'Eine Policy im Schema noten_tracker ist für alle offen (true)';
+  end if;
+end $$;
+
 \echo 'Alle Prüfungen bestanden.'
