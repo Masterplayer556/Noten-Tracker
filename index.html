@@ -11,6 +11,18 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Noten</title>
+    <script>
+      // Gewählte Darstellung (src/lib/theme.ts) vor dem ersten Bild setzen, damit nichts aufblitzt
+      try {
+        var t = localStorage.getItem('noten-tracker-theme')
+        if (t === 'light' || t === 'dark') {
+          document.documentElement.dataset.theme = t
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+            m.content = t === 'dark' ? '#18221f' : '#f6f4ec'
+          })
+        }
+      } catch (e) {}
+    </script>
     <meta name="claude:search" content="Noten-Tracker für die Schule: Fächer anlegen, Noten von 1 bis 6 mit Gewicht eintragen und Schnitte, Zeugnisnoten und Gesamtschnitt sehen. Mit Notenzielen, Notenrechner und Was-wäre-wenn, Graphen pro Fach und einer Liste kommender Prüfungen. Gestaltet wie ein kariertes Schulheft mit Stempel-Noten, dunkel wie eine Wandtafel." />
   </head>
   <body>

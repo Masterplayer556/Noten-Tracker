@@ -10,6 +10,7 @@ import { GradesPage } from './components/GradesPage'
 import { LoginView } from './components/LoginView'
 import { Logo } from './components/Logo'
 import { SetupView } from './components/SetupView'
+import { ThemeButton } from './components/ThemeButton'
 import { Notice } from './components/ui'
 import { supabaseConfigured } from './lib/supabase'
 
@@ -129,6 +130,7 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 md:px-6">
           <Logo />
           <span className="flex-1" />
+          <ThemeButton />
           <button className="btn px-3 text-sm" onClick={() => setDialog({ kind: 'subjects' })}>
             Fächer
           </button>
