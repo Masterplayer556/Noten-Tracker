@@ -1,7 +1,7 @@
 // Notenrechner für ein Fach: "Welche Note brauche ich?" – auch für alle kommenden Prüfungen – und "Was wäre, wenn …"
 
 import { useState } from 'react'
-import { formatShort } from '../lib/dates'
+import { formatShort, type DateKey } from '../lib/dates'
 import { totalWeight } from '../lib/exams'
 import { aboveMax, atOrBelowMin, ceil2, formatGrade, parseNumber, requiredGrade, type Weighted } from '../lib/grades'
 import { reportThreshold, whatIf } from '../lib/targets'
@@ -12,11 +12,14 @@ export function Calculator({
   grades,
   initialTarget,
   upcoming,
+  until,
   scope,
 }: {
   grades: Weighted[]
   initialTarget?: number
   upcoming: Exam[]
+  /** Bis wann die kommenden Prüfungen zählen (Ende des Halbjahrs) */
+  until?: DateKey
   /** Bei "Alle Noten": Semester, mit dessen Noten gerechnet wird */
   scope?: string
 }) {
@@ -76,7 +79,8 @@ export function Calculator({
       {upcoming.length > 0 && (
         <div className="border-t border-(--line) pt-3 text-[15px]">
           <div className="font-bold">
-            Noch {upcoming.length} {upcoming.length === 1 ? 'Prüfung' : 'Prüfungen'} bis Schuljahresende
+            Noch {upcoming.length} {upcoming.length === 1 ? 'Prüfung' : 'Prüfungen'}
+            {until ? ` bis ${formatShort(until)}` : ''}
           </div>
           <ul className="muted mt-1 text-sm">
             {upcoming.map((e) => (

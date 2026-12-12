@@ -147,6 +147,7 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
             upcoming={upcoming.get(s.id) ?? []}
             planGrades={planning ? (planBySubject.get(s.id) ?? null) : null}
             planScope={semester === ALL_SEMESTERS ? current.label : undefined}
+            planEnd={planEnd}
             range={range}
             index={i + 1}
             target={targets[s.id]}

@@ -18,6 +18,7 @@ export function SubjectCard({
   upcoming,
   planGrades,
   planScope,
+  planEnd,
   range,
   index,
   target,
@@ -32,6 +33,8 @@ export function SubjectCard({
   planGrades: Grade[] | null
   /** Bei "Alle Noten": für welches Semester Ziel und Rechner gelten */
   planScope?: string
+  /** Ende des Halbjahrs, bis zu dem die kommenden Prüfungen zählen */
+  planEnd?: DateKey
   range: [DateKey, DateKey] | undefined
   index: number
   target: number | undefined
@@ -152,7 +155,7 @@ export function SubjectCard({
         </ul>
       )}
       {/* key: Neues Ziel im Chip → Rechner startet mit diesem Ziel */}
-      {showCalc && planGrades && <Calculator key={target ?? 'kein Ziel'} grades={planGrades} initialTarget={target} upcoming={upcoming} scope={planScope} />}
+      {showCalc && planGrades && <Calculator key={target ?? 'kein Ziel'} grades={planGrades} initialTarget={target} upcoming={upcoming} until={planEnd} scope={planScope} />}
     </li>
   )
 }

@@ -10,7 +10,7 @@ afterEach(cleanup)
 const exam = (id: string, date: string, weight = 1): Exam => ({ id, subject_id: 'm', title: `Test ${id}`, date, weight })
 
 const renderCalc = (upcoming: Exam[] = []) =>
-  render(<Calculator grades={[{ grade: 4, weight: 1 }, { grade: 5, weight: 1 }]} initialTarget={5} upcoming={upcoming} />)
+  render(<Calculator grades={[{ grade: 4, weight: 1 }, { grade: 5, weight: 1 }]} initialTarget={5} upcoming={upcoming} until="2027-01-31" />)
 
 describe('Notenrechner (Oberfläche)', () => {
   it('zeigt die nötige Note für die nächste Prüfung', () => {
@@ -22,7 +22,7 @@ describe('Notenrechner (Oberfläche)', () => {
 
   it('rechnet mit allen kommenden Prüfungen', () => {
     renderCalc([exam('a', '2026-12-14'), exam('b', '2026-12-20')])
-    expect(screen.getByText(/Noch 2 Prüfungen bis Schuljahresende/)).toBeTruthy()
+    expect(screen.getByText(/Noch 2 Prüfungen bis 31.01./)).toBeTruthy()
     // (9 + 2x) / 4 = 4.75 → x = 5
     expect(screen.getByText(/Noch 2 Prüfungen → je mindestens/).textContent).toContain('5')
   })
