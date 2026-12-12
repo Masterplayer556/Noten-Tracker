@@ -108,7 +108,7 @@ function Loading() {
 }
 
 function Main({ headerButton, banner, children }: { headerButton?: ReactNode; banner?: ReactNode; children?: ReactNode }) {
-  const { loading, error, subjects, reload } = useData()
+  const { loading, loaded, error, subjects, reload } = useData()
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const close = () => setDialog(null)
 
@@ -140,7 +140,8 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
             </button>
           </div>
         )}
-        {loading ? <Loading /> : <GradesPage open={setDialog} />}
+        {/* Erstes Laden gescheitert (z. B. offline): nur die Fehlermeldung, nicht "Willkommen, lege Fächer an" */}
+        {loading ? <Loading /> : loaded && <GradesPage open={setDialog} />}
       </main>
 
       {/* Handy: runder Knopf unten rechts für eine neue Note */}

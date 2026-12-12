@@ -14,6 +14,8 @@ export type ExamInput = Omit<Exam, 'id'>
 
 interface DataValue {
   loading: boolean
+  /** true, sobald die Daten mindestens einmal geladen wurden (sonst wäre "keine Fächer" nur ein Ladefehler) */
+  loaded: boolean
   error: string | null
   subjects: Subject[]
   subjectById: Map<string, Subject>
@@ -44,6 +46,7 @@ const upsertIn = <T extends { id: string }>(list: T[], row: T, id?: string) => (
 
 export function DataProvider({ backend, children }: { backend: Backend; children: ReactNode }) {
   const [loading, setLoading] = useState(true)
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [grades, setGrades] = useState<Grade[]>([])
@@ -63,6 +66,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       setGrades(data.grades)
       setExams(data.exams)
       setPrefs(data.prefs)
+      setLoaded(true)
       setError(null)
     } catch (err) {
       setError(friendlyError(err))
@@ -95,6 +99,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
 
     return {
       loading,
+      loaded,
       error,
       subjects,
       subjectById,
@@ -153,7 +158,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
         }
       },
     }
-  }, [loading, error, subjects, grades, exams, prefs, reload, backend])
+  }, [loading, loaded, error, subjects, grades, exams, prefs, reload, backend])
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }
