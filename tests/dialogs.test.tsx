@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { ConfirmProvider } from '../src/components/Confirm'
+import { GradeDialog } from '../src/components/dialogs'
+import type { AllData, Backend } from '../src/data/backend'
+import { DataProvider, useData } from '../src/data/DataProvider'
+import { demoBackend } from '../src/data/demo'
+
+afterEach(cleanup)
+
+const START: AllData = {
+  subjects: [{ id: 'm', name: 'Mathe', color: '#2f4bd8', created_at: '1' }],
+  grades: [],
+  exams: [{ id: 'e1', subject_id: 'm', title: 'Test Brüche', date: '2026-12-01', weight: 1 }],
+  prefs: {},
+}
+
+/** Demo-Backend mit festen Startdaten; `failRemove` lässt das nächste Löschen scheitern */
+function testBackend(start: AllData = START) {
+  localStorage.setItem('noten-tracker-demo', JSON.stringify(start))
+  const inner = demoBackend()
+  const state = { failRemove: 0 }
+  const backend: Backend = {
+    ...inner,
+    async remove(table, id) {
+      if (state.failRemove > 0) {
+        state.failRemove--
+        throw new Error('Failed to fetch')
+      }
+      return inner.remove(table, id)
+    },
+  }
+  return { backend, state, inner }
+}
+
+function Loaded({ children }: { children: ReactNode }) {
+  const { loading } = useData()
+  return loading ? null : <>{children}</>
+}
+
+describe('Note eintragen aus einer Prüfung', () => {
+  it('legt nach einem gescheiterten Löschen beim zweiten Versuch keine doppelte Note an (B1)', async () => {
+    const { backend, state, inner } = testBackend()
+    state.failRemove = 1
+    let closed = false
+    render(
+      <ConfirmProvider>
+        <DataProvider backend={backend}>
+          <Loaded>
+            <GradeDialog state={{ kind: 'grade', examId: 'e1' }} onClose={() => (closed = true)} />
+          </Loaded>
+        </DataProvider>
+      </ConfirmProvider>,
+    )
+    await userEvent.type(await screen.findByPlaceholderText('5.5'), '5')
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await screen.findByText(/Keine Verbindung/)
+    expect(closed).toBe(false)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(closed).toBe(true))
+    const data = await inner.load()
+    expect(data.grades).toHaveLength(1)
+    expect(data.exams).toHaveLength(0)
+  })
+})

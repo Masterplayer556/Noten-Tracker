@@ -23,12 +23,17 @@ interface DataValue {
   reload: () => Promise<void>
   saveSubject: (input: SubjectInput, id?: string) => Promise<void>
   deleteSubject: (id: string) => Promise<void>
-  saveGrade: (input: GradeInput, id?: string) => Promise<void>
+  /** Speichert eine Note (neu oder bearbeitet) und gibt sie zurück */
+  saveGrade: (input: GradeInput, id?: string) => Promise<Grade>
   deleteGrade: (id: string) => Promise<void>
   saveExam: (input: ExamInput, id?: string) => Promise<void>
   deleteExam: (id: string) => Promise<void>
-  /** Prüfung ist geschrieben: als Note speichern und aus "Kommende Prüfungen" entfernen */
-  examToGrade: (examId: string, input: GradeInput) => Promise<void>
+  /**
+   * Prüfung ist geschrieben: als Note speichern und aus "Kommende Prüfungen" entfernen.
+   * `gradeId`: Note aus einem früheren, halb gescheiterten Versuch (wird aktualisiert statt doppelt angelegt).
+   * `onSaved` meldet die id der Note, sobald sie gespeichert ist – auch wenn danach das Löschen scheitert.
+   */
+  examToGrade: (examId: string, input: GradeInput, gradeId: string | undefined, onSaved: (gradeId: string) => void) => Promise<void>
   setPref: <K extends keyof Prefs>(key: K, value: Prefs[K]) => Promise<void>
 }
 
@@ -75,6 +80,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
     async function saveGrade(input: GradeInput, id?: string) {
       const saved = id ? await backend.update('grades', id, input) : await backend.insert('grades', input)
       setGrades((list) => upsertIn(list, saved, id))
+      return saved
     }
     async function deleteExam(id: string) {
       await backend.remove('exams', id)
@@ -114,10 +120,12 @@ export function DataProvider({ backend, children }: { backend: Backend; children
         setExams((list) => upsertIn(list, saved, id))
       },
       deleteExam,
-      async examToGrade(examId, input) {
+      async examToGrade(examId, input, gradeId, onSaved) {
         // Erst die Note speichern, dann die Prüfung löschen: Geht dazwischen etwas schief,
-        // ist höchstens die Prüfung noch da – die Note geht nie verloren.
-        await saveGrade(input)
+        // ist höchstens die Prüfung noch da – die Note geht nie verloren. Beim nächsten Versuch
+        // wird dieselbe Note aktualisiert (gradeId), nicht ein zweites Mal angelegt.
+        const saved = await saveGrade(input, gradeId)
+        onSaved(saved.id)
         await deleteExam(examId)
       },
 

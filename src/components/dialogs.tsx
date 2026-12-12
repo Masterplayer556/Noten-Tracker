@@ -1,6 +1,6 @@
 // Formulare: Note, kommende Prüfung, Fächer verwalten.
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useData } from '../data/DataProvider'
 import { isDateKey, todayKey } from '../lib/dates'
 import { formatGrade, parseNumber } from '../lib/grades'
@@ -68,6 +68,8 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
   const [date, setDate] = useState(existing?.date ?? exam?.date ?? todayKey())
   const { busy, error, setError, run } = useSubmit(onClose)
   const ask = useConfirm()
+  // "Note eintragen": schon gespeicherte Note, falls danach das Löschen der Prüfung gescheitert ist
+  const savedFromExam = useRef<string | undefined>(undefined)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -77,7 +79,10 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
     if (!(weight > 0 && weight <= 100)) return setError('Das Gewicht muss grösser als 0 sein (1 = normal, 2 = doppelt).')
     if (!isDateKey(date)) return setError('Bitte ein Datum wählen.')
     const input = { subject_id: subjectId, title: title.trim(), grade: Math.round(grade * 100) / 100, weight, date }
-    void run(() => (exam ? examToGrade(exam.id, input) : saveGrade(input, existing?.id)))
+    void run(async () => {
+      if (exam) await examToGrade(exam.id, input, savedFromExam.current, (id) => (savedFromExam.current = id))
+      else await saveGrade(input, existing?.id)
+    })
   }
 
   return (
