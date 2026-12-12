@@ -12,6 +12,8 @@ interface AuthValue {
   recovery: boolean
   signIn: (email: string, password: string) => Promise<void>
   changePassword: (password: string) => Promise<void>
+  /** "Neues Passwort"-Modus beenden (Konto-Fenster ohne neues Passwort geschlossen) */
+  endRecovery: () => void
   signOut: () => Promise<void>
 }
 
@@ -29,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
+      if (event === 'SIGNED_OUT') setRecovery(false)
       setSession(s)
     })
     return () => data.subscription.unsubscribe()
@@ -45,6 +48,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async changePassword(password) {
       const { error } = await supabase.auth.updateUser({ password })
       if (error) throw error
+      setRecovery(false)
+    },
+    endRecovery() {
       setRecovery(false)
     },
     async signOut() {

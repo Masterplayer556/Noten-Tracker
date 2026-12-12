@@ -38,7 +38,7 @@ function Gate() {
 }
 
 function SignedIn({ email }: { email: string }) {
-  const { recovery } = useAuth()
+  const { recovery, endRecovery } = useAuth()
   const [account, setAccount] = useState(false)
   // Über einen "Passwort zurücksetzen"-Link gekommen: gleich das Konto-Fenster öffnen
   useEffect(() => {
@@ -53,7 +53,15 @@ function SignedIn({ email }: { email: string }) {
         </button>
       }
     >
-      {account && <AccountDialog email={email} onClose={() => setAccount(false)} />}
+      {account && (
+        <AccountDialog
+          email={email}
+          onClose={() => {
+            setAccount(false)
+            endRecovery() // sonst öffnet sich "Neues Passwort" nach jedem Anmelden wieder
+          }}
+        />
+      )}
     </Main>
   )
 }
