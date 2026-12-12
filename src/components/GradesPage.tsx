@@ -11,6 +11,7 @@ import {
   overallAverage,
   pickSemester,
   semesterChoice,
+  semesterLabel,
   semesterOf,
   semesterRange,
   weightedAverage,
@@ -32,15 +33,16 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
   const targets = asTargets(prefs.targets)
   const setTarget = (key: string, v: number | null) => void setPref('targets', withTarget(targets, key, v))
 
-  // Alle Semester mit Noten plus das aktuelle – neueste zuerst
+  // Alle Semester mit Noten plus das aktuelle und das gewählte (auch wenn dort keine Noten mehr sind) – neueste zuerst
   const semesterOptions = useMemo(() => {
     const map = new Map([[current.key, current.label]])
+    if (semester !== ALL_SEMESTERS) map.set(semester, semesterLabel(semester))
     for (const g of grades) {
       const s = semesterOf(g.date)
       map.set(s.key, s.label)
     }
     return [...map].sort((a, b) => b[0].localeCompare(a[0]))
-  }, [grades, current.key, current.label])
+  }, [grades, current.key, current.label, semester])
 
   const visible = inSemester(grades, semester)
   const bySubject = groupBySubject(visible)
