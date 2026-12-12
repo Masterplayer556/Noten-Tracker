@@ -84,3 +84,25 @@ describe('Einstellungen speichern (B8)', () => {
     expect(data.prefs.semester).toBe('2026-1')
   })
 })
+
+describe('Neu laden (B16)', () => {
+  it('eine veraltete Antwort blendet eine gerade gespeicherte Note nicht aus', async () => {
+    const grade = { id: 'g1', subject_id: 'm', title: 'Test', date: '2026-12-01', grade: 5, weight: 1 }
+    let releaseLoad: (d: AllData) => void = () => {}
+    let slow = false
+    const backend: Backend = {
+      load: () => (slow ? new Promise<AllData>((r) => (releaseLoad = r)) : Promise.resolve(structuredClone(EMPTY))),
+      insert: async () => grade as never,
+      update: async () => grade as never,
+      remove: async () => {},
+      setPref: async () => {},
+    }
+    await mount(backend)
+    slow = true
+    act(() => void data.reload()) // z. B. App wieder sichtbar
+    await act(async () => data.saveGrade({ subject_id: 'm', title: 'Test', date: '2026-12-01', grade: 5, weight: 1 }))
+    expect(data.grades).toHaveLength(1)
+    await act(async () => releaseLoad(structuredClone(EMPTY))) // Antwort von vor dem Speichern
+    expect(data.grades).toHaveLength(1)
+  })
+})

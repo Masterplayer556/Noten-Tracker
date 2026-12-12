@@ -59,9 +59,17 @@ export function DataProvider({ backend, children }: { backend: Backend; children
   const prefsQueue = useRef<Promise<void>>(Promise.resolve())
   const prefsError = useRef<string | null>(null)
 
+  // Schutz vor veralteten Antworten: Ein Laden, das vor einer eigenen Änderung gestartet ist und erst danach
+  // ankommt, würde die gerade gespeicherte Note wieder ausblenden. Solche Antworten werden verworfen.
+  const version = useRef(0) // steigt nach jeder eigenen Änderung
+  const reloadSeq = useRef(0) // nur das neueste Laden zählt
+
   const reload = useCallback(async () => {
+    const seq = ++reloadSeq.current
+    const startVersion = version.current
     try {
       const data = await backend.load()
+      if (seq !== reloadSeq.current || startVersion !== version.current) return
       setSubjects(data.subjects)
       setGrades(data.grades)
       setExams(data.exams)
@@ -87,13 +95,22 @@ export function DataProvider({ backend, children }: { backend: Backend; children
   const value = useMemo((): DataValue => {
     const subjectById = new Map(subjects.map((s) => [s.id, s]))
 
+    /** Eigene Änderung an den Server schicken (merkt sich, dass laufendes Laden veraltet ist) */
+    async function mutate<T>(request: Promise<T>): Promise<T> {
+      try {
+        return await request
+      } finally {
+        version.current++
+      }
+    }
+
     async function saveGrade(input: GradeInput, id?: string) {
-      const saved = id ? await backend.update('grades', id, input) : await backend.insert('grades', input)
+      const saved = id ? await mutate(backend.update('grades', id, input)) : await mutate(backend.insert('grades', input))
       setGrades((list) => upsertIn(list, saved, id))
       return saved
     }
     async function deleteExam(id: string) {
-      await backend.remove('exams', id)
+      await mutate(backend.remove('exams', id))
       setExams((list) => list.filter((e) => e.id !== id))
     }
 
@@ -109,11 +126,11 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       reload,
 
       async saveSubject(input, id) {
-        const saved = id ? await backend.update('subjects', id, input) : await backend.insert('subjects', input)
+        const saved = id ? await mutate(backend.update('subjects', id, input)) : await mutate(backend.insert('subjects', input))
         setSubjects((list) => upsertIn(list, saved, id))
       },
       async deleteSubject(id) {
-        await backend.remove('subjects', id)
+        await mutate(backend.remove('subjects', id))
         // Noten und Prüfungen des Fachs verschwinden mit
         setSubjects((list) => list.filter((s) => s.id !== id))
         setGrades((list) => list.filter((g) => g.subject_id !== id))
@@ -122,12 +139,12 @@ export function DataProvider({ backend, children }: { backend: Backend; children
 
       saveGrade,
       async deleteGrade(id) {
-        await backend.remove('grades', id)
+        await mutate(backend.remove('grades', id))
         setGrades((list) => list.filter((g) => g.id !== id))
       },
 
       async saveExam(input, id) {
-        const saved = id ? await backend.update('exams', id, input) : await backend.insert('exams', input)
+        const saved = id ? await mutate(backend.update('exams', id, input)) : await mutate(backend.insert('exams', input))
         setExams((list) => upsertIn(list, saved, id))
       },
       deleteExam,
@@ -144,7 +161,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
         const before = prefsRef.current[key]
         setPrefs((p) => ({ ...p, [key]: v })) // sofort anzeigen
         // Nacheinander speichern: Sonst kann eine ältere Änderung nach einer neueren ankommen und sie überschreiben
-        const save = prefsQueue.current.then(() => backend.setPref(key, v))
+        const save = prefsQueue.current.then(() => mutate(backend.setPref(key, v)))
         prefsQueue.current = save.catch(() => {})
         try {
           await save
