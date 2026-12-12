@@ -104,10 +104,19 @@ export function demoSeed(today: DateKey = todayKey()): AllData {
   return { subjects, grades, exams, prefs }
 }
 
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+const rowsWithId = (x: unknown) => Array.isArray(x) && x.every((r) => isObject(r) && typeof r.id === 'string')
+
+/** Gespeicherte Demo-Daten grob prüfen (z. B. ein alter oder kaputter Stand) – sonst Beispieldaten */
+export function isDemoData(x: unknown): x is AllData {
+  return isObject(x) && rowsWithId(x.subjects) && rowsWithId(x.grades) && rowsWithId(x.exams) && isObject(x.prefs)
+}
+
 function read(): AllData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw) as AllData
+    const data: unknown = raw ? JSON.parse(raw) : null
+    if (isDemoData(data)) return data
   } catch {
     /* kein Speicher (z. B. privates Fenster) → Beispieldaten */
   }
