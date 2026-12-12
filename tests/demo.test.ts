@@ -9,9 +9,12 @@ describe('demoSeed', () => {
     expect(grades.every((g) => g.date < today)).toBe(true)
     expect(inSemester(grades, semesterOf(today).key).length).toBeGreaterThanOrEqual(10)
   })
-  it('auch kurz nach Semesterbeginn gibt es Noten vor heute', () => {
-    const today = '2027-02-03'
-    expect(demoSeed(today).grades.every((g) => g.date < today)).toBe(true)
+  it('auch kurz nach Semesterbeginn hat das aktuelle Semester Noten, keine in der Zukunft (B22)', () => {
+    for (const today of ['2027-02-01', '2027-02-03', '2026-08-01', '2026-08-05']) {
+      const { grades } = demoSeed(today)
+      expect(grades.every((g) => g.date <= today)).toBe(true)
+      expect(inSemester(grades, semesterOf(today).key).length).toBeGreaterThanOrEqual(10)
+    }
   })
   it('eine Prüfung ist vorbei (→ Note eintragen), die anderen kommen noch', () => {
     const today = '2026-12-11'

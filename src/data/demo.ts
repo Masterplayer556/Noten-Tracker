@@ -49,12 +49,14 @@ export function demoSeed(today: DateKey = todayKey()): AllData {
     { id: 'bio', name: 'Biologie', color: '#8a4fd8', created_at: '5' },
   ]
 
-  // Aktuelles Semester: Noten gleichmässig vom Semesterbeginn bis gestern verteilt
+  // Aktuelles Semester: Noten gleichmässig vom Semesterbeginn bis gestern verteilt. Kurz nach
+  // Semesterbeginn liegen dann mehrere am selben Tag (am ersten Tag alle heute) – Hauptsache, das
+  // aktuelle Semester ist nicht leer.
   const [semStart] = semesterRange(semesterOf(today).key)
-  const end = addDays(today, -1)
-  const span = Math.max(daysBetween(semStart, end), 10)
-  const start = daysBetween(semStart, end) >= 10 ? semStart : addDays(end, -span)
-  const at = (fraction: number) => addDays(start, Math.round(span * fraction))
+  const yesterday = addDays(today, -1)
+  const end = yesterday >= semStart ? yesterday : today
+  const span = daysBetween(semStart, end)
+  const at = (fraction: number) => addDays(semStart, Math.round(span * fraction))
 
   let n = 0
   const g = (subject_id: string, date: DateKey, grade: number, title: string, weight = 1): Grade => ({
