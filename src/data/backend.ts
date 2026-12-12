@@ -54,6 +54,17 @@ const COLUMNS: Record<Table, string> = {
   exams: 'id, subject_id, title, date, weight',
 }
 
+/** Supabase liefert pro Abfrage höchstens 1000 Zeilen: seitenweise laden, bis alles da ist */
+const PAGE = 1000
+async function allRows(table: Table, order: string): Promise<unknown[]> {
+  const rows: unknown[] = []
+  for (let from = 0; ; from += PAGE) {
+    const page = check(await supabase.from(table).select(COLUMNS[table]).order(order).order('id').range(from, from + PAGE - 1)) ?? []
+    rows.push(...page)
+    if (page.length < PAGE) return rows
+  }
+}
+
 export function supabaseBackend(): Backend {
   return {
     async load() {
@@ -64,15 +75,15 @@ export function supabaseBackend(): Backend {
           'Dieses Konto ist für den Noten-Tracker nicht freigeschaltet. Bitte den Einrichter fragen (README, Schritt 7) oder unter „Konto“ abmelden.',
         )
       const [s, g, e, p] = await Promise.all([
-        supabase.from('subjects').select(COLUMNS.subjects).order('created_at'),
-        supabase.from('grades').select(COLUMNS.grades).order('date'),
-        supabase.from('exams').select(COLUMNS.exams).order('date'),
+        allRows('subjects', 'created_at'),
+        allRows('grades', 'date'),
+        allRows('exams', 'date'),
         supabase.from('user_prefs').select('data').maybeSingle(),
       ])
       return {
-        subjects: (check(s) ?? []) as unknown as Subject[],
-        grades: ((check(g) ?? []) as unknown as Grade[]).map((r) => normalize('grades', r)),
-        exams: ((check(e) ?? []) as unknown as Exam[]).map((r) => normalize('exams', r)),
+        subjects: s as unknown as Subject[],
+        grades: (g as unknown as Grade[]).map((r) => normalize('grades', r)),
+        exams: (e as unknown as Exam[]).map((r) => normalize('exams', r)),
         prefs: ((check(p) as { data: Prefs } | null)?.data ?? {}) as Prefs,
       }
     },
