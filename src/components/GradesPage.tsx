@@ -22,6 +22,7 @@ import { ExamsSection } from './ExamsSection'
 import { OverallCard } from './OverallCard'
 import { SubjectCard } from './SubjectCard'
 import { Dot } from './ui'
+import type { Exam } from '../types'
 
 export function GradesPage({ open }: { open: (d: DialogState) => void }) {
   const { subjects, subjectById, grades, exams, prefs, setPref } = useData()
@@ -50,9 +51,13 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
   const trend = overallTrend(visible)
   const delta = trendDelta(trend, addDays(today, -30))
 
-  // Kommende Prüfungen bis Ende des gewählten Semesters ("Alle Noten": aktuelles Semester)
-  const semesterEnd = semesterRange(semester === ALL_SEMESTERS ? current.key : semester)[1]
-  const upcoming = upcomingBySubject(exams, today, semesterEnd)
+  // Planen (Ziele, Rechner, kommende Prüfungen) geht nur fürs laufende oder ein kommendes Semester.
+  // "Alle Noten" plant mit dem aktuellen Semester; ein vergangenes Semester ist abgeschlossen.
+  const planSemester = semester === ALL_SEMESTERS ? current.key : semester
+  const [planStart, planEnd] = semesterRange(planSemester)
+  const planning = planEnd >= today
+  const upcoming = planning ? upcomingBySubject(exams, planStart > today ? planStart : today, planEnd) : new Map<string, Exam[]>()
+  const planBySubject = semester === ALL_SEMESTERS ? groupBySubject(inSemester(grades, current.key)) : bySubject
 
   // Gemeinsame Zeitachse für alle Graphen: erste Note bis heute (höchstens Semesterende)
   const range = useMemo((): [DateKey, DateKey] | undefined => {
@@ -118,6 +123,7 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
           gradeCount={visible.length}
           target={targets[OVERALL]}
           onTarget={(v) => setTarget(OVERALL, v)}
+          planning={planning && semester !== ALL_SEMESTERS}
         />
       )}
 
@@ -137,6 +143,8 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
             subject={s}
             grades={bySubject.get(s.id)!}
             upcoming={upcoming.get(s.id) ?? []}
+            planGrades={planning ? (planBySubject.get(s.id) ?? null) : null}
+            planScope={semester === ALL_SEMESTERS ? current.label : undefined}
             range={range}
             index={i + 1}
             target={targets[s.id]}

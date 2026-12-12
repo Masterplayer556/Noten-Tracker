@@ -16,6 +16,8 @@ export function SubjectCard({
   subject,
   grades,
   upcoming,
+  planGrades,
+  planScope,
   range,
   index,
   target,
@@ -26,6 +28,10 @@ export function SubjectCard({
   subject: Subject
   grades: Grade[]
   upcoming: Exam[]
+  /** Noten, mit denen Ziel und Rechner rechnen (null = abgeschlossenes Semester: nichts mehr zu planen) */
+  planGrades: Grade[] | null
+  /** Bei "Alle Noten": für welches Semester Ziel und Rechner gelten */
+  planScope?: string
   range: [DateKey, DateKey] | undefined
   index: number
   target: number | undefined
@@ -47,7 +53,7 @@ export function SubjectCard({
   }))
   const delta = line.length > 1 ? line[line.length - 1].value - line[line.length - 2].value : null
   // Kommende Prüfungen zählen mit ihrem Gewicht; ohne geplante: eine normale Prüfung
-  const status = target ? targetStatus(grades, target, upcoming.length ? totalWeight(upcoming) : 1) : null
+  const status = target && planGrades ? targetStatus(planGrades, target, upcoming.length ? totalWeight(upcoming) : 1) : null
   const next = upcomingPhrase(upcoming.length)
 
   return (
@@ -117,16 +123,18 @@ export function SubjectCard({
         </p>
       )}
 
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className={`mt-3 grid gap-2 ${planGrades ? 'grid-cols-3' : 'grid-cols-2'}`}>
         <button className="btn-secondary px-2 text-sm" onClick={onAddGrade}>
           + Note
         </button>
         <button className="btn-secondary px-2 text-sm" aria-expanded={showList} onClick={() => setShowList(!showList)}>
           Liste
         </button>
-        <button className="btn-secondary px-2 text-sm" aria-expanded={showCalc} onClick={() => setShowCalc(!showCalc)}>
-          Rechner
-        </button>
+        {planGrades && (
+          <button className="btn-secondary px-2 text-sm" aria-expanded={showCalc} onClick={() => setShowCalc(!showCalc)}>
+            Rechner
+          </button>
+        )}
       </div>
 
       {showList && (
@@ -143,7 +151,7 @@ export function SubjectCard({
           ))}
         </ul>
       )}
-      {showCalc && <Calculator grades={grades} initialTarget={target} upcoming={upcoming} />}
+      {showCalc && planGrades && <Calculator grades={planGrades} initialTarget={target} upcoming={upcoming} scope={planScope} />}
     </li>
   )
 }

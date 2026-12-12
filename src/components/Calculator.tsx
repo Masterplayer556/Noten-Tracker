@@ -8,7 +8,18 @@ import { reportThreshold, whatIf } from '../lib/targets'
 import type { Exam } from '../types'
 import { toneClass } from './ui'
 
-export function Calculator({ grades, initialTarget, upcoming }: { grades: Weighted[]; initialTarget?: number; upcoming: Exam[] }) {
+export function Calculator({
+  grades,
+  initialTarget,
+  upcoming,
+  scope,
+}: {
+  grades: Weighted[]
+  initialTarget?: number
+  upcoming: Exam[]
+  /** Bei "Alle Noten": Semester, mit dessen Noten gerechnet wird */
+  scope?: string
+}) {
   const [targetText, setTargetText] = useState(formatGrade(initialTarget ?? 4.5))
   const [weightText, setWeightText] = useState(formatGrade(upcoming[0]?.weight ?? 1))
   const [forReport, setForReport] = useState(true)
@@ -32,6 +43,7 @@ export function Calculator({ grades, initialTarget, upcoming }: { grades: Weight
 
   return (
     <div className="sheet-2 mt-3 space-y-4 p-4">
+      {scope && <p className="muted text-xs font-semibold">Rechnet mit den Noten von {scope}.</p>}
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
           <span className="label">Ziel</span>
