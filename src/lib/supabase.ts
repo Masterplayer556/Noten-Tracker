@@ -11,7 +11,10 @@ export const supabaseConfigured = Boolean(url?.trim() && anonKey?.trim())
 export const DB_SCHEMA = 'noten_tracker'
 
 export const supabase = createClient(url?.trim() || 'http://localhost', anonKey?.trim() || 'fehlt', {
-  auth: { persistSession: true, autoRefreshToken: true },
+  // Eigener Speicherplatz für die Anmeldung: Alle GitHub-Pages-Apps eines Kontos teilen sich eine Adresse
+  // (<name>.github.io). Mit dem Standard-Schlüssel würden sich Apps mit demselben Supabase-Projekt
+  // gegenseitig an- und abmelden (oder einen anonymen Gast einer anderen App übernehmen).
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'noten-tracker-auth' },
   db: { schema: DB_SCHEMA },
 })
 

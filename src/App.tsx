@@ -22,7 +22,9 @@ export default function App() {
 // ---------------------------------------------------------------------
 
 function Gate() {
-  const { session, loading } = useAuth()
+  const { session: anySession, loading } = useAuth()
+  // Anonyme Gäste (aus einer anderen App im selben Projekt) zählen nicht als angemeldet
+  const session = anySession?.user.is_anonymous ? null : anySession
   const userId = session?.user.id
   const backend = useMemo(() => (userId ? supabaseBackend() : null), [userId])
   if (loading) return <Loading />
