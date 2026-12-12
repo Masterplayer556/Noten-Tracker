@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { overallTrend, runningAverage, trendDelta } from '../src/lib/gradeStats'
+import { overallTrend, runningAverage, trendDelta, overallDelta } from '../src/lib/gradeStats'
 
 describe('runningAverage', () => {
   it('ein Punkt pro Datum, gewichtet und chronologisch', () => {
@@ -47,5 +47,19 @@ describe('trendDelta', () => {
   })
   it('nur ein Punkt → null', () => {
     expect(trendDelta(points.slice(0, 1), '2026-10-05')).toBeNull()
+  })
+})
+
+describe('overallDelta (B27)', () => {
+  const g = (subject_id: string, date: string, grade: number) => ({ subject_id, date, grade, weight: 1 })
+  it('ein neues Fach mit tieferer Note ist keine Verschlechterung', () => {
+    // Mathe seit Monaten 5.5, dann erste Bio-Note 4
+    expect(overallDelta([g('m', '2026-09-01', 5.5), g('b', '2026-12-05', 4)], '2026-11-11')).toBe(0)
+  })
+  it('eine schlechtere Note in einem bestehenden Fach zählt', () => {
+    expect(overallDelta([g('m', '2026-09-01', 5.5), g('m', '2026-12-05', 4.5)], '2026-11-11')).toBe(-0.5)
+  })
+  it('ohne zwei Notentage: kein Pfeil', () => {
+    expect(overallDelta([g('m', '2026-12-01', 5)], '2026-11-11')).toBeNull()
   })
 })

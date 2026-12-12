@@ -16,7 +16,7 @@ import {
   semesterRange,
   weightedAverage,
 } from '../lib/grades'
-import { overallTrend, trendDelta } from '../lib/gradeStats'
+import { overallDelta, overallTrend } from '../lib/gradeStats'
 import { OVERALL, asTargets, withTarget } from '../lib/targets'
 import type { DialogState } from './dialogs'
 import { ExamsSection } from './ExamsSection'
@@ -51,7 +51,7 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
   const average = overallAverage(withGrades.flatMap((s) => bySubject.get(s.id)!))
   const averages = new Map(withGrades.map((s) => [s.id, weightedAverage(bySubject.get(s.id)!)!]))
   const trend = overallTrend(visible)
-  const delta = trendDelta(trend, addDays(today, -30))
+  const delta = overallDelta(visible, addDays(today, -30))
 
   // Planen (Ziele, Rechner, kommende Prüfungen) geht nur fürs laufende oder ein kommendes Semester.
   // "Alle Noten" plant mit dem aktuellen Semester; ein vergangenes Semester ist abgeschlossen.

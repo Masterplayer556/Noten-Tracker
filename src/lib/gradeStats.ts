@@ -1,7 +1,7 @@
 // Verläufe für die Noten-Graphen: Wie hat sich der Schnitt über die Zeit entwickelt?
 // Übernommen aus Kalender-CC (src/lib/gradeStats.ts).
 
-import { roundToHalf, weightedAverage } from './grades'
+import { groupBySubject, roundToHalf, weightedAverage } from './grades'
 import type { DateKey } from './dates'
 
 export interface GradeLike {
@@ -58,3 +58,24 @@ export function trendDelta(points: TrendPoint[], since: DateKey): number | null 
   if (before === last) return null
   return last.value - before.value
 }
+
+/**
+ * Veränderung des Gesamtschnitts seit `since` (z. B. vor 30 Tagen), nur über die Fächer, die damals schon
+ * Noten hatten. Sonst zeigte ein neues Fach mit tieferer Note ein ▼, obwohl keine Note schlechter wurde.
+ * Vergleichspunkt: der letzte Notentag vor `since`, sonst der erste Notentag. null, wenn es keinen gibt.
+ */
+export function overallDelta(grades: GradeLike[], since: DateKey): number | null {
+  const dates = [...new Set(grades.map((g) => g.date))].sort()
+  if (dates.length < 2) return null
+  const base = [...dates].reverse().find((d) => d < since) ?? dates[0]
+  if (base === dates[dates.length - 1]) return null
+  const then = grades.filter((g) => g.date <= base)
+  const subjects = new Set(then.map((g) => g.subject_id))
+  const now = grades.filter((g) => subjects.has(g.subject_id))
+  const overall = (list: GradeLike[]) => {
+    const reports = [...groupBySubject(list).values()].map((l) => roundToHalf(weightedAverage(l)!))
+    return reports.reduce((a, b) => a + b, 0) / reports.length
+  }
+  return overall(now) - overall(then)
+}
+
