@@ -106,3 +106,24 @@ describe('Neu laden (B16)', () => {
     expect(data.grades).toHaveLength(1)
   })
 })
+
+describe('Fach löschen (B32)', () => {
+  it('entfernt auch das Ziel des Fachs aus den Einstellungen', async () => {
+    const saved: Record<string, unknown> = {}
+    const backend: Backend = {
+      load: async () => ({ ...structuredClone(EMPTY), prefs: { targets: { m: 5, gesamt: 5 } } }),
+      insert: async () => {
+        throw new Error('nicht gebraucht')
+      },
+      update: async () => {
+        throw new Error('nicht gebraucht')
+      },
+      remove: async () => {},
+      setPref: async (key, value) => void (saved[key] = value),
+    }
+    await mount(backend)
+    await act(async () => data.deleteSubject('m'))
+    expect(saved.targets).toEqual({ gesamt: 5 })
+    expect(data.prefs.targets).toEqual({ gesamt: 5 })
+  })
+})

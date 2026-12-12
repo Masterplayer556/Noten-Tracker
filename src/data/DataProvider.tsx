@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { friendlyError } from '../lib/supabase'
 import type { Exam, Grade, Prefs, Subject } from '../types'
 import type { Backend } from './backend'
+import { asTargets, withTarget } from '../lib/targets'
 
 export type SubjectInput = Pick<Subject, 'name' | 'color'>
 export type GradeInput = Omit<Grade, 'id'>
@@ -114,6 +115,24 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       setExams((list) => list.filter((e) => e.id !== id))
     }
 
+    async function setPref<K extends keyof Prefs>(key: K, v: Prefs[K]) {
+      const before = prefsRef.current[key]
+      setPrefs((p) => ({ ...p, [key]: v })) // sofort anzeigen
+      // Nacheinander speichern: Sonst kann eine ältere Änderung nach einer neueren ankommen und sie überschreiben
+      const save = prefsQueue.current.then(() => mutate(backend.setPref(key, v)))
+      prefsQueue.current = save.catch(() => {})
+      try {
+        await save
+        // Eine frühere Fehlermeldung beim Speichern der Einstellungen ist erledigt
+        setError((e) => (e === prefsError.current ? null : e))
+      } catch (err) {
+        // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
+        setPrefs((p) => (p[key] === v ? { ...p, [key]: before } : p))
+        prefsError.current = friendlyError(err)
+        setError(prefsError.current)
+      }
+    }
+
     return {
       loading,
       loaded,
@@ -135,6 +154,9 @@ export function DataProvider({ backend, children }: { backend: Backend; children
         setSubjects((list) => list.filter((s) => s.id !== id))
         setGrades((list) => list.filter((g) => g.subject_id !== id))
         setExams((list) => list.filter((e) => e.subject_id !== id))
+        // Ziel des Fachs aus den Einstellungen entfernen
+        const targets = asTargets(prefsRef.current.targets)
+        if (id in targets) await setPref('targets', withTarget(targets, id, null))
       },
 
       saveGrade,
@@ -157,23 +179,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
         await deleteExam(examId)
       },
 
-      async setPref(key, v) {
-        const before = prefsRef.current[key]
-        setPrefs((p) => ({ ...p, [key]: v })) // sofort anzeigen
-        // Nacheinander speichern: Sonst kann eine ältere Änderung nach einer neueren ankommen und sie überschreiben
-        const save = prefsQueue.current.then(() => mutate(backend.setPref(key, v)))
-        prefsQueue.current = save.catch(() => {})
-        try {
-          await save
-          // Eine frühere Fehlermeldung beim Speichern der Einstellungen ist erledigt
-          setError((e) => (e === prefsError.current ? null : e))
-        } catch (err) {
-          // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
-          setPrefs((p) => (p[key] === v ? { ...p, [key]: before } : p))
-          prefsError.current = friendlyError(err)
-          setError(prefsError.current)
-        }
-      },
+      setPref,
     }
   }, [loading, loaded, error, subjects, grades, exams, prefs, reload, backend])
 
