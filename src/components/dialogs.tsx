@@ -300,6 +300,12 @@ export function SubjectsDialog({ onClose }: { onClose: () => void }) {
           ),
         )}
       </ul>
+      {/* Fehler beim Löschen (beim Bearbeiten steht er im Formular) */}
+      {error && editing === null && (
+        <div className="mt-3">
+          <Notice kind="error">{error}</Notice>
+        </div>
+      )}
       <div className="mt-3">
         {editing === 'new' ? (
           form

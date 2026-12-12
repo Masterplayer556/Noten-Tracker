@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { ConfirmProvider } from '../src/components/Confirm'
-import { GradeDialog } from '../src/components/dialogs'
+import { GradeDialog, SubjectsDialog } from '../src/components/dialogs'
 import type { AllData, Backend } from '../src/data/backend'
 import { DataProvider, useData } from '../src/data/DataProvider'
 import { demoBackend } from '../src/data/demo'
@@ -65,5 +65,24 @@ describe('Note eintragen aus einer Prüfung', () => {
     const data = await inner.load()
     expect(data.grades).toHaveLength(1)
     expect(data.exams).toHaveLength(0)
+  })
+})
+
+describe('Fächer verwalten', () => {
+  it('zeigt einen Fehler beim Löschen eines Fachs an (B6)', async () => {
+    const { backend, state } = testBackend()
+    state.failRemove = 1
+    render(
+      <ConfirmProvider>
+        <DataProvider backend={backend}>
+          <Loaded>
+            <SubjectsDialog onClose={() => {}} />
+          </Loaded>
+        </DataProvider>
+      </ConfirmProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Mathe löschen' }))
+    await userEvent.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Löschen' }))
+    expect(await screen.findByText(/Keine Verbindung/)).toBeTruthy()
   })
 })
