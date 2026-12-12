@@ -48,9 +48,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRecovery(false)
     },
     async signOut() {
-      const { error } = await supabase.auth.signOut()
-      // Offline klappt das Abmelden beim Server nicht – dann wenigstens auf diesem Gerät
-      if (error) await supabase.auth.signOut({ scope: 'local' })
+      // Nur auf diesem Gerät abmelden (Standard wäre "global": alle Geräte und alle Apps im Projekt).
+      // Klappt auch offline.
+      await supabase.auth.signOut({ scope: 'local' })
     },
   }
 
