@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { smoothPath } from '../src/components/GradeChart'
+import { monthTicks, smoothPath } from '../src/components/GradeChart'
 
 /** y-Werte aller Kontrollpunkte der Bézier-Kurven ("C x1,y1 x2,y2 x,y") */
 function controlYs(d: string): number[][] {
@@ -24,5 +24,17 @@ describe('smoothPath', () => {
         expect(y).toBeLessThanOrEqual(hi + 1e-9)
       }
     })
+  })
+})
+
+describe('monthTicks (B21)', () => {
+  it('kurzer Zeitraum: jeder Monat, ohne Jahr', () => {
+    expect(monthTicks('2026-08-10', '2026-12-11', 10).map((t) => t.text)).toEqual(['Sep', 'Okt', 'Nov', 'Dez'])
+  })
+  it('über zwei Jahre: bis zum Ende beschriftet, mit Jahr, ausgedünnt', () => {
+    const ticks = monthTicks('2024-08-15', '2026-12-11', 12)
+    expect(ticks.length).toBeLessThanOrEqual(12)
+    expect(ticks[0].text).toBe('Sep 24')
+    expect(ticks[ticks.length - 1].key >= '2026-06-01').toBe(true)
   })
 })

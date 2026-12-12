@@ -20,6 +20,27 @@ export interface ChartDot {
 
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 
+/**
+ * Monatsanfänge zwischen x0 und x1 zum Beschriften. Bei vielen Monaten nur jeder 2./3./6./12.,
+ * ab mehr als 12 Monaten mit Jahr ("Sep 25"), damit man die Jahre unterscheiden kann.
+ */
+export function monthTicks(x0: DateKey, x1: DateKey, maxLabels: number): { key: DateKey; text: string }[] {
+  const [y, m] = x0.split('-').map(Number)
+  const months: { key: DateKey; mm: number; yy: number }[] = []
+  for (let i = 1; ; i++) {
+    const mm = ((m - 1 + i) % 12) + 1
+    const yy = y + Math.floor((m - 1 + i) / 12)
+    const key = `${yy}-${String(mm).padStart(2, '0')}-01`
+    if (key > x1) break
+    months.push({ key, mm, yy })
+  }
+  const step = [1, 2, 3, 6, 12].find((s) => Math.ceil(months.length / s) <= maxLabels) ?? 12
+  const withYear = months.length > 12
+  return months
+    .filter((_, i) => i % step === 0)
+    .map(({ key, mm, yy }) => ({ key, text: withYear ? `${MONTHS[mm - 1]} ${String(yy % 100).padStart(2, '0')}` : MONTHS[mm - 1] }))
+}
+
 /** Breite eines Elements messen (Graph passt sich der Kachel an). */
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null)
@@ -131,14 +152,8 @@ export function GradeChart({
   const xLabels: { x: number; text: string }[] = []
   if (!sparkline) {
     if (span > 45) {
-      const [y, m] = x0.split('-').map(Number)
-      for (let i = 1; i < 14; i++) {
-        const mm = ((m - 1 + i) % 12) + 1
-        const yy = y + Math.floor((m - 1 + i) / 12)
-        const key = `${yy}-${String(mm).padStart(2, '0')}-01`
-        if (key > x1) break
-        xLabels.push({ x: X(key), text: MONTHS[mm - 1] })
-      }
+      // Höchstens so viele Beschriftungen, wie nebeneinander Platz haben (ca. 44 px pro Monat)
+      for (const t of monthTicks(x0, x1, Math.max(2, Math.floor(innerW / 44)))) xLabels.push({ x: X(t.key), text: t.text })
     } else {
       xLabels.push({ x: X(x0), text: formatDate(x0).slice(0, 6) }, { x: X(x1), text: formatDate(x1).slice(0, 6) })
     }
