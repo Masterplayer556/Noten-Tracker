@@ -39,6 +39,16 @@ export function requiredGrade(grades: Weighted[], target: number, nextWeight: nu
   return neededPoints / nextWeight
 }
 
+/**
+ * Grenzen für requiredGrade mit Toleranz: Kommazahlen rechnen ungenau (6.000000000000007 statt 6).
+ * Ohne Toleranz hiesse es "nicht erreichbar", obwohl eine 6 genau reicht.
+ */
+const EPS = 1e-9
+/** Braucht mehr als eine 6 → nicht erreichbar */
+export const aboveMax = (needed: number) => needed > 6 + EPS
+/** Reicht schon mit einer 1 → jede Note genügt */
+export const atOrBelowMin = (needed: number) => needed <= 1 + EPS
+
 /** Auf Hundertstel aufrunden ("mindestens" – lieber etwas zu streng als zu knapp) */
 export function ceil2(x: number): number {
   return Math.ceil(x * 100 - 1e-9) / 100

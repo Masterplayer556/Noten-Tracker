@@ -95,3 +95,15 @@ describe('gespeicherte Ziele', () => {
     expect(withTarget({ a: 5 }, 'a', null)).toEqual({})
   })
 })
+
+describe('Rundungsfehler an den Grenzen 1 und 6', () => {
+  it('"erreichbar", wenn genau eine 6 reicht (6.000000000000007 statt 6)', () => {
+    const grades = [
+      { grade: 5, weight: 2 },
+      { grade: 3.2, weight: 2 },
+      { grade: 5.8, weight: 0.5 },
+      { grade: 3.2, weight: 1 },
+    ]
+    expect(targetStatus(grades, 4.5, 0.5)).toEqual({ state: 'needs', grade: 6 })
+  })
+})

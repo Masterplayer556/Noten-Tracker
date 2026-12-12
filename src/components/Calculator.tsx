@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { formatShort } from '../lib/dates'
 import { totalWeight } from '../lib/exams'
-import { ceil2, formatGrade, parseNumber, requiredGrade, type Weighted } from '../lib/grades'
+import { aboveMax, atOrBelowMin, ceil2, formatGrade, parseNumber, requiredGrade, type Weighted } from '../lib/grades'
 import { reportThreshold, whatIf } from '../lib/targets'
 import type { Exam } from '../types'
 import { toneClass } from './ui'
@@ -49,9 +49,9 @@ export function Calculator({ grades, initialTarget, upcoming }: { grades: Weight
 
       <div className="text-[15px]">
         {!valid && <span className="muted">Ziel zwischen 1 und 6 und Gewicht grösser als 0 eingeben.</span>}
-        {valid && needed > 6 && <>Mit einer Prüfung nicht erreichbar (bräuchte {formatGrade(ceil2(needed))}).</>}
-        {valid && needed <= 1 && <>Schon sicher – jede Note reicht.</>}
-        {valid && needed > 1 && needed <= 6 && (
+        {valid && aboveMax(needed) && <>Mit einer Prüfung nicht erreichbar (bräuchte {formatGrade(ceil2(needed))}).</>}
+        {valid && atOrBelowMin(needed) && <>Schon sicher – jede Note reicht.</>}
+        {valid && !aboveMax(needed) && !atOrBelowMin(needed) && (
           <div className="flex items-center gap-4">
             <span className="num ink-accent text-5xl">{formatGrade(ceil2(needed))}</span>
             <span className="font-semibold">brauchst du mindestens in der nächsten Prüfung {goal}.</span>
@@ -74,9 +74,9 @@ export function Calculator({ grades, initialTarget, upcoming }: { grades: Weight
           </ul>
           {valid && upcoming.length > 1 && (
             <p className="mt-2 font-semibold">
-              {neededAll > 6 ? (
+              {aboveMax(neededAll) ? (
                 `Auch mit allen ${upcoming.length} Prüfungen nicht erreichbar (bräuchte je ${formatGrade(ceil2(neededAll))}).`
-              ) : neededAll <= 1 ? (
+              ) : atOrBelowMin(neededAll) ? (
                 `Mit den ${upcoming.length} Prüfungen schon sicher – jede Note reicht.`
               ) : (
                 <>
