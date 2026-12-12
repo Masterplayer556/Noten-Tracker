@@ -123,7 +123,8 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
   const close = () => setDialog(null)
 
   return (
-    <div className="min-h-dvh">
+    // Seitlicher Abstand für die Notch im Querformat (viewport-fit=cover)
+    <div className="min-h-dvh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <header className="sticky top-0 z-20 border-b border-(--line) bg-(--paper)/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 md:px-6">
           <Logo />
@@ -157,7 +158,7 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
       {/* Handy: runder Knopf unten rechts für eine neue Note */}
       {!loading && subjects.length > 0 && (
         <button
-          className="btn-primary fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 h-14 w-14 rounded-full p-0 text-3xl shadow-lg sm:hidden"
+          className="btn-primary fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 h-14 w-14 rounded-full p-0 text-3xl shadow-lg sm:hidden"
           aria-label="Neue Note"
           onClick={() => setDialog({ kind: 'grade' })}
         >

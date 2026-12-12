@@ -105,7 +105,8 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
           <span className="label">Titel</span>
           <input className="input" required maxLength={200} placeholder="z. B. Test Bruchrechnen" value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <div className="grid grid-cols-3 gap-3">
+        {/* Datum in voller Breite: im dritten Drittel wurde es auf dem Handy abgeschnitten */}
+        <div className="grid grid-cols-2 gap-3">
           <label className="block">
             <span className="label">Note</span>
             <input className="input num" inputMode="decimal" required placeholder="5.5" value={gradeText} onChange={(e) => setGradeText(e.target.value)} />
@@ -114,7 +115,7 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
             <span className="label">Gewicht</span>
             <input className="input num" inputMode="decimal" required value={weightText} onChange={(e) => setWeightText(e.target.value)} />
           </label>
-          <label className="block">
+          <label className="col-span-2 block">
             <span className="label">Datum</span>
             <input className="input px-2" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
