@@ -28,6 +28,8 @@ export function friendlyError(err: unknown): string {
   if (/jwt|refresh token|session (missing|expired)/i.test(msg)) return 'Deine Anmeldung ist abgelaufen. Bitte ab- und wieder anmelden.'
   if (/invalid schema|schema must be one of|PGRST106/i.test(msg))
     return 'Das Schema „noten_tracker“ ist in Supabase noch nicht freigegeben: Project Settings → Data API → Exposed schemas (siehe README).'
+  if (/members/i.test(msg) && /could not find the table|relation .* does not exist/i.test(msg))
+    return 'Die Datenbank ist nicht auf dem neusten Stand: Führe die fehlenden Dateien aus supabase/migrations im Supabase SQL Editor aus (siehe README).'
   if (/could not find the table|relation .* does not exist/i.test(msg))
     return 'Die Datenbank ist noch nicht eingerichtet: Führe supabase/migrations/001_init.sql im Supabase SQL Editor aus (siehe README).'
   if (/rate limit/i.test(msg)) return 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.'

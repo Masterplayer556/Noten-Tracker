@@ -29,7 +29,9 @@ begin
 end $$;
 
 -- 2. Zwei Benutzer: B sieht nichts von A und kann nichts von A ändern
-insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b'), ('00000000-0000-0000-0000-00000000000c');
+insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b'), ('00000000-0000-0000-0000-00000000000c'), ('00000000-0000-0000-0000-00000000000d');
+-- A, B und der Gast C sind freigeschaltet (004_members.sql), D nicht
+insert into noten_tracker.members (user_id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b'), ('00000000-0000-0000-0000-00000000000c');
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
@@ -108,6 +110,41 @@ begin
   end;
 end $$;
 reset request.jwt.claims;
+
+-- 4. Nicht freigeschaltetes Konto D: sieht nichts, darf nichts anlegen und sich nicht selbst freischalten
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+do $$
+begin
+  if (select count(*) from noten_tracker.subjects) + (select count(*) from noten_tracker.members) <> 0 then
+    raise exception 'Nicht freigeschaltetes Konto sieht Daten';
+  end if;
+  begin
+    insert into noten_tracker.subjects (name) values ('Fremd');
+    raise exception 'Nicht freigeschaltetes Konto konnte ein Fach anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into noten_tracker.members (user_id) values ('00000000-0000-0000-0000-00000000000d');
+    raise exception 'Konto konnte sich selbst freischalten';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform noten_tracker.set_pref('x', '1');
+    raise exception 'Nicht freigeschaltetes Konto konnte Einstellungen speichern';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- 5. Einstellungen haben eine Grössengrenze
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$
+begin
+  begin
+    perform noten_tracker.set_pref('gross', to_jsonb(repeat(md5(random()::text), 2000)));
+    raise exception 'Riesige Einstellungen wurden angenommen';
+  exception when check_violation then null;
+  end;
+end $$;
 
 reset role;
 \echo 'Alle Prüfungen bestanden.'

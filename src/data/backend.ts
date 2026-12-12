@@ -57,6 +57,12 @@ const COLUMNS: Record<Table, string> = {
 export function supabaseBackend(): Backend {
   return {
     async load() {
+      // Nur freigeschaltete Konten (004_members.sql) – sonst klar sagen, warum alles leer bleibt
+      const member = check(await supabase.from('members').select('user_id').maybeSingle())
+      if (!member)
+        throw new Error(
+          'Dieses Konto ist für den Noten-Tracker nicht freigeschaltet. Bitte den Einrichter fragen (README, Schritt 7) oder unter „Konto“ abmelden.',
+        )
       const [s, g, e, p] = await Promise.all([
         supabase.from('subjects').select(COLUMNS.subjects).order('created_at'),
         supabase.from('grades').select(COLUMNS.grades).order('date'),

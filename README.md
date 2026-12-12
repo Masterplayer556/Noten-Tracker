@@ -55,6 +55,7 @@ Alles vom Noten-Tracker liegt im eigenen Schema **`noten_tracker`**. Du kannst a
 3. Dasselbe mit allen weiteren Dateien in [`supabase/migrations/`](supabase/migrations/), der Reihe nach:
    - `002_block_anonymous.sql`: sperrt anonyme Gäste aus, falls eine andere App im Projekt solche erlaubt
    - `003_set_pref.sql`: Einstellungen einzeln speichern (zwei Geräte überschreiben sich nicht mehr)
+   - `004_members.sql`: nur freigeschaltete Konten dürfen den Noten-Tracker benutzen (Schritt 7)
 4. **Schema freigeben:** **Project Settings → Data API** (bzw. **API**) → bei **Exposed schemas** `noten_tracker` hinzufügen → **Save**. Ohne diesen Schritt meldet die App „Schema noch nicht freigegeben“.
 
 ### 3. Login einstellen
@@ -97,8 +98,14 @@ Von ihm brauchst du nur **seine E-Mail-Adresse**. Das Start-Passwort wählst du 
 2. **E-Mail** und ein **Start-Passwort** eintragen (mindestens 6 Zeichen).
 3. **Auto Confirm User** angehakt lassen, dann muss er keine E-Mail bestätigen.
 4. **Create user**.
+5. **Für den Noten-Tracker freischalten:** **SQL Editor → New query**, das hier einfügen, die E-Mail anpassen und **Run**:
+   ```sql
+   insert into noten_tracker.members (user_id)
+   select id from auth.users where email = 'freund@example.com';
+   ```
+   Unten muss **„Success. 1 row affected“** stehen. Ohne diesen Schritt meldet die App „Dieses Konto ist für den Noten-Tracker nicht freigeschaltet“. So kann niemand mit einem Konto aus einer anderen App den Noten-Tracker benutzen.
 
-Willst du selbst auch testen, lege dir auf dieselbe Weise ein eigenes Konto an, oder nimm dein bestehendes Konto aus dem Projekt. Die Daten sind getrennt.
+Willst du selbst auch testen, lege dir auf dieselbe Weise ein eigenes Konto an (oder nimm dein bestehendes Konto aus dem Projekt) und schalte es mit Schritt 5 frei. Die Daten sind getrennt.
 
 > **Geteiltes Projekt:** Konten gelten für alle Apps im Projekt. Mit seinem Konto könnte er sich also auch in einer anderen App dieses Projekts anmelden, falls er deren Link kennt. Er sähe dort nur seine eigenen (leeren) Daten, nie deine.
 
