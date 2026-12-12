@@ -36,7 +36,7 @@ function useWidth<T extends HTMLElement>() {
 }
 
 /** Weiche Kurve ohne Überschwinger (monotone kubische Interpolation nach Fritsch–Carlson). */
-function smoothPath(pts: [number, number][]): string {
+export function smoothPath(pts: [number, number][]): string {
   if (pts.length < 3) return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ')
   const n = pts.length
   const dx = pts.slice(1).map((p, i) => p[0] - pts[i][0])
@@ -46,6 +46,23 @@ function smoothPath(pts: [number, number][]): string {
     if (i === n - 1) return slope[n - 2]
     return slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2
   })
+  // Fritsch–Carlson: Steigungen begrenzen, sonst schiesst die Kurve nach einem flachen, langen Abschnitt
+  // vor einem steilen, kurzen weit über die Punkte hinaus (z. B. unter die 4-Linie, obwohl es nie so tief war).
+  for (let i = 0; i < n - 1; i++) {
+    if (slope[i] === 0) {
+      m[i] = 0
+      m[i + 1] = 0
+      continue
+    }
+    const a = m[i] / slope[i]
+    const b = m[i + 1] / slope[i]
+    const s = a * a + b * b
+    if (s > 9) {
+      const t = 3 / Math.sqrt(s)
+      m[i] = t * a * slope[i]
+      m[i + 1] = t * b * slope[i]
+    }
+  }
   let d = `M${pts[0][0]},${pts[0][1]}`
   for (let i = 0; i < n - 1; i++) {
     const h = dx[i] / 3
