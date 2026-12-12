@@ -28,10 +28,12 @@ export function Calculator({
   const target = parseNumber(targetText)
   const weight = parseNumber(weightText)
   const valid = target >= 1 && target <= 6 && weight > 0
+  // Im Zeugnis gibt es nur halbe Noten: Ziel 4.2 heisst also mindestens eine 4.5
+  const reportTarget = Math.ceil(target * 2 - 1e-9) / 2
   // Für die Zeugnisnote reicht ein Schnitt, der aufgerundet wird: 5 im Zeugnis ab Schnitt 4.75
-  const effective = forReport ? reportThreshold(target) : target
+  const effective = forReport ? reportThreshold(reportTarget) : target
   const needed = valid ? requiredGrade(grades, effective, weight) : NaN
-  const goal = forReport ? `für eine ${formatGrade(target)} im Zeugnis` : `für einen Schnitt von ${formatGrade(target)}`
+  const goal = forReport ? `für eine ${formatGrade(reportTarget)} im Zeugnis` : `für einen Schnitt von ${formatGrade(target)}`
 
   // Alle kommenden Prüfungen zusammen (mit ihren Gewichten): Welche Note braucht es in jeder davon?
   const upcomingWeight = totalWeight(upcoming)

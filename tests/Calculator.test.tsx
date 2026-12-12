@@ -48,3 +48,12 @@ describe('Notenrechner (Oberfläche)', () => {
     expect(screen.getByText(/Ziel zwischen 1 und 6/)).toBeTruthy()
   })
 })
+
+describe('Notenrechner: Ziel, das keine halbe Note ist (B19)', () => {
+  it('Ziel 4.2 als Zeugnisnote heisst: mindestens eine 4.5 im Zeugnis', async () => {
+    render(<Calculator grades={[{ grade: 4, weight: 1 }, { grade: 4, weight: 1 }]} initialTarget={4.2} upcoming={[]} />)
+    // 4.5 im Zeugnis ab Schnitt 4.25 → (8 + x) / 3 = 4.25 → x = 4.75
+    expect(screen.getByText('4.75')).toBeTruthy()
+    expect(screen.getByText(/für eine 4.5 im Zeugnis/)).toBeTruthy()
+  })
+})
