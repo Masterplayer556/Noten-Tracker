@@ -35,6 +35,8 @@ export function friendlyError(err: unknown): string {
     return 'Die Datenbank ist nicht auf dem neusten Stand: Führe die fehlenden Dateien aus supabase/migrations im Supabase SQL Editor aus (siehe README).'
   if (/could not find the table|relation .* does not exist/i.test(msg))
     return 'Die Datenbank ist noch nicht eingerichtet: Führe supabase/migrations/001_init.sql im Supabase SQL Editor aus (siehe README).'
+  if (/PGRST116|cannot coerce the result to a single json object/i.test(msg))
+    return 'Diesen Eintrag gibt es nicht mehr (auf einem anderen Gerät gelöscht?). Bitte neu laden.'
   if (/violates check constraint/i.test(msg))
     return 'Die Datenbank hat die Eingabe abgelehnt (z. B. leerer Titel, Note ausserhalb 1–6 oder unmögliches Datum). Bitte prüfen.'
   if (/rate limit/i.test(msg)) return 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.'

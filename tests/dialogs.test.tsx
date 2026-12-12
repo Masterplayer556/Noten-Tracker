@@ -95,3 +95,29 @@ describe('parseWeight (B20)', () => {
     expect(parseWeight('')).toBeNull()
   })
 })
+
+describe('Note, die inzwischen woanders gelöscht wurde (B25)', () => {
+  it('zeigt einen Hinweis und legt beim Speichern keine neue Note an', async () => {
+    const grade = { id: 'g1', subject_id: 'm', title: 'Test 1', date: '2026-12-01', grade: 4, weight: 1 }
+    const { backend, inner } = testBackend({ ...START, grades: [grade] })
+    function DeleteElsewhere() {
+      const { deleteGrade } = useData()
+      return <button onClick={() => void deleteGrade('g1')}>anderswo löschen</button>
+    }
+    render(
+      <ConfirmProvider>
+        <DataProvider backend={backend}>
+          <Loaded>
+            <GradeDialog state={{ kind: 'grade', gradeId: 'g1' }} onClose={() => {}} />
+            <DeleteElsewhere />
+          </Loaded>
+        </DataProvider>
+      </ConfirmProvider>,
+    )
+    await userEvent.click(await screen.findByText('anderswo löschen'))
+    expect(await screen.findByText(/gibt es nicht mehr/)).toBeTruthy()
+    expect(screen.getByText('Note bearbeiten')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((await inner.load()).grades).toHaveLength(0)
+  })
+})

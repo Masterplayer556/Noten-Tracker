@@ -68,7 +68,9 @@ function SubjectSelect({ value, onChange }: { value: string; onChange: (v: strin
 
 export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { kind: 'grade' }>; onClose: () => void }) {
   const { grades, exams, subjects, saveGrade, deleteGrade, examToGrade } = useData()
-  const existing = grades.find((g) => g.id === state.gradeId)
+  // Beim Öffnen festhalten: Wird die Note inzwischen woanders gelöscht, bleibt das Fenster "Note bearbeiten"
+  const [existing] = useState(() => grades.find((g) => g.id === state.gradeId))
+  const gone = !!existing && !grades.some((g) => g.id === existing.id)
   const exam = exams.find((e) => e.id === state.examId) // "Prüfung ist geschrieben → Note eintragen"
   const [subjectId, setSubjectId] = useState(existing?.subject_id ?? exam?.subject_id ?? state.subjectId ?? subjects[0]?.id ?? '')
   const [title, setTitle] = useState(existing?.title ?? exam?.title ?? '')
@@ -118,13 +120,14 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
           </label>
         </div>
         <p className="muted text-xs">Gewicht: 1 = normal, 2 = zählt doppelt, 0.5 = halb.</p>
+        {gone && <Notice kind="error">Diesen Eintrag gibt es nicht mehr (auf einem anderen Gerät gelöscht?). Schliesse das Fenster.</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         <div className="flex gap-2 pt-1">
           {existing && (
             <button
               type="button"
               className="btn-danger"
-              disabled={busy}
+              disabled={busy || gone}
               onClick={async () => {
                 if (await ask({ title: 'Note löschen?', text: `„${existing.title}“ wird gelöscht.`, ok: 'Löschen', danger: true }))
                   void run(() => deleteGrade(existing.id))
@@ -133,7 +136,7 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
               Löschen
             </button>
           )}
-          <button className="btn-primary flex-1" disabled={busy}>
+          <button className="btn-primary flex-1" disabled={busy || gone}>
             {busy ? 'Speichern …' : 'Speichern'}
           </button>
         </div>
@@ -148,7 +151,8 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
 
 export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { kind: 'exam' }>; onClose: () => void }) {
   const { exams, subjects, saveExam, deleteExam } = useData()
-  const existing = exams.find((e) => e.id === state.examId)
+  const [existing] = useState(() => exams.find((e) => e.id === state.examId))
+  const gone = !!existing && !exams.some((e) => e.id === existing.id)
   const [subjectId, setSubjectId] = useState(existing?.subject_id ?? state.subjectId ?? subjects[0]?.id ?? '')
   const [title, setTitle] = useState(existing?.title ?? '')
   const [weightText, setWeightText] = useState(formatGrade(existing?.weight ?? 1))
@@ -183,13 +187,14 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
           </label>
         </div>
         <p className="muted text-xs">Der Notenrechner zählt alle kommenden Prüfungen eines Fachs bis zum Schuljahresende mit.</p>
+        {gone && <Notice kind="error">Diesen Eintrag gibt es nicht mehr (auf einem anderen Gerät gelöscht?). Schliesse das Fenster.</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         <div className="flex gap-2 pt-1">
           {existing && (
             <button
               type="button"
               className="btn-danger"
-              disabled={busy}
+              disabled={busy || gone}
               onClick={async () => {
                 if (await ask({ title: 'Prüfung löschen?', text: `„${existing.title}“ wird gelöscht.`, ok: 'Löschen', danger: true }))
                   void run(() => deleteExam(existing.id))
@@ -198,7 +203,7 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
               Löschen
             </button>
           )}
-          <button className="btn-primary flex-1" disabled={busy}>
+          <button className="btn-primary flex-1" disabled={busy || gone}>
             {busy ? 'Speichern …' : 'Speichern'}
           </button>
         </div>
