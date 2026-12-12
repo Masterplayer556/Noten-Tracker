@@ -79,6 +79,24 @@ begin
   if (select data from noten_tracker.user_prefs) <> '{"semester": "2026-1"}'::jsonb then raise exception 'set_pref: neue Einstellung falsch'; end if;
 end $$;
 
+-- Titel nur aus Leerzeichen und unmögliche Jahre werden abgelehnt (005_input_checks.sql)
+do $$
+declare s uuid;
+begin
+  insert into noten_tracker.subjects (name) values ('Englisch') returning id into s;
+  begin
+    insert into noten_tracker.grades (subject_id, title, date, grade) values (s, '   ', '2026-12-01', 5);
+    raise exception 'Titel aus Leerzeichen wurde akzeptiert';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into noten_tracker.exams (subject_id, title, date) values (s, 'x', '0202-03-01');
+    raise exception 'Jahr 0202 wurde akzeptiert';
+  exception when check_violation then null;
+  end;
+  delete from noten_tracker.subjects where id = s;
+end $$;
+
 -- A hat noch alles (B konnte nichts ändern oder löschen)
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 do $$

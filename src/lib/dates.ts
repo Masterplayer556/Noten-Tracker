@@ -20,8 +20,11 @@ export function todayKey(): DateKey {
   return toDateKey(new Date())
 }
 
+/** Gültiges Datum "JJJJ-MM-TT" zwischen 2000 und 2100 (kein 31. Februar, kein Tippfehler-Jahr wie 0202) */
 export function isDateKey(value: string | undefined): value is DateKey {
-  return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseDateKey(value).getTime())
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const year = Number(value.slice(0, 4))
+  return year >= 2000 && year <= 2100 && toDateKey(parseDateKey(value)) === value
 }
 
 export function addDays(key: DateKey, days: number): DateKey {

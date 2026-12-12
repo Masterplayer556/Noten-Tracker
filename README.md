@@ -56,6 +56,7 @@ Alles vom Noten-Tracker liegt im eigenen Schema **`noten_tracker`**. Du kannst a
    - `002_block_anonymous.sql`: sperrt anonyme Gäste aus, falls eine andere App im Projekt solche erlaubt
    - `003_set_pref.sql`: Einstellungen einzeln speichern (zwei Geräte überschreiben sich nicht mehr)
    - `004_members.sql`: nur freigeschaltete Konten dürfen den Noten-Tracker benutzen (Schritt 7)
+   - `005_input_checks.sql`: strengere Regeln für Eingaben (kein leerer Titel, kein unmögliches Jahr)
 4. **Schema freigeben:** **Project Settings → Data API** (bzw. **API**) → bei **Exposed schemas** `noten_tracker` hinzufügen → **Save**. Ohne diesen Schritt meldet die App „Schema noch nicht freigegeben“.
 
 ### 3. Login einstellen

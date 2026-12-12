@@ -18,6 +18,15 @@ export type DialogState =
 /** Fächerfarben zur Auswahl (gut unterscheidbar, hell und dunkel lesbar) */
 export const SUBJECT_COLORS = ['#2f4bd8', '#d6455d', '#1f9d6b', '#e08a1e', '#8a4fd8', '#0f9bb3', '#c2508f', '#6b8e23', '#b5651d', '#5a6b8c']
 
+const WEIGHT_ERROR = 'Das Gewicht muss zwischen 0.01 und 100 liegen (1 = normal, 2 = doppelt, 0.5 = halb).'
+const DATE_ERROR = 'Bitte ein gültiges Datum wählen (Jahr 2000–2100).'
+
+/** Gewicht auf zwei Stellen (wie in der Datenbank), zwischen 0.01 und 100 – sonst null */
+export function parseWeight(text: string): number | null {
+  const w = Math.round(parseNumber(text) * 100) / 100
+  return w >= 0.01 && w <= 100 ? w : null
+}
+
 /** Gemeinsame Logik: speichern mit "bitte warten" und verständlicher Fehlermeldung */
 function useSubmit(onDone: () => void) {
   const [busy, setBusy] = useState(false)
@@ -74,10 +83,11 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
   function submit(e: FormEvent) {
     e.preventDefault()
     const grade = parseNumber(gradeText)
-    const weight = parseNumber(weightText)
+    const weight = parseWeight(weightText)
+    if (!title.trim()) return setError('Bitte einen Titel eingeben.')
     if (!(grade >= 1 && grade <= 6)) return setError('Die Note muss zwischen 1 und 6 liegen.')
-    if (!(weight > 0 && weight <= 100)) return setError('Das Gewicht muss grösser als 0 sein (1 = normal, 2 = doppelt).')
-    if (!isDateKey(date)) return setError('Bitte ein Datum wählen.')
+    if (weight === null) return setError(WEIGHT_ERROR)
+    if (!isDateKey(date)) return setError(DATE_ERROR)
     const input = { subject_id: subjectId, title: title.trim(), grade: Math.round(grade * 100) / 100, weight, date }
     void run(async () => {
       if (exam) await examToGrade(exam.id, input, savedFromExam.current, (id) => (savedFromExam.current = id))
@@ -148,9 +158,9 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const weight = parseNumber(weightText)
-    if (!(weight > 0 && weight <= 100)) return setError('Das Gewicht muss grösser als 0 sein (1 = normal, 2 = doppelt).')
-    if (!isDateKey(date)) return setError('Bitte ein Datum wählen.')
+    const weight = parseWeight(weightText)
+    if (weight === null) return setError(WEIGHT_ERROR)
+    if (!isDateKey(date)) return setError(DATE_ERROR)
     void run(() => saveExam({ subject_id: subjectId, title: title.trim() || 'Prüfung', weight, date }, existing?.id))
   }
 

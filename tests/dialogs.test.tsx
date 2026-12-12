@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { ConfirmProvider } from '../src/components/Confirm'
-import { GradeDialog, SubjectsDialog } from '../src/components/dialogs'
+import { GradeDialog, parseWeight, SubjectsDialog } from '../src/components/dialogs'
 import type { AllData, Backend } from '../src/data/backend'
 import { DataProvider, useData } from '../src/data/DataProvider'
 import { demoBackend } from '../src/data/demo'
@@ -84,5 +84,14 @@ describe('Fächer verwalten', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Mathe löschen' }))
     await userEvent.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Löschen' }))
     expect(await screen.findByText(/Keine Verbindung/)).toBeTruthy()
+  })
+})
+
+describe('parseWeight (B20)', () => {
+  it('rundet auf zwei Stellen und verlangt 0.01 bis 100', () => {
+    expect(parseWeight('0,5')).toBe(0.5)
+    expect(parseWeight('0.001')).toBeNull()
+    expect(parseWeight('150')).toBeNull()
+    expect(parseWeight('')).toBeNull()
   })
 })
