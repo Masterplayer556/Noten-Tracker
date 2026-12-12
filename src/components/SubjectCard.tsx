@@ -151,7 +151,8 @@ export function SubjectCard({
           ))}
         </ul>
       )}
-      {showCalc && planGrades && <Calculator grades={planGrades} initialTarget={target} upcoming={upcoming} scope={planScope} />}
+      {/* key: Neues Ziel im Chip → Rechner startet mit diesem Ziel */}
+      {showCalc && planGrades && <Calculator key={target ?? 'kein Ziel'} grades={planGrades} initialTarget={target} upcoming={upcoming} scope={planScope} />}
     </li>
   )
 }
