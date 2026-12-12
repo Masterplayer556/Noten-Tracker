@@ -3,7 +3,7 @@
 // Lite-Version: nur online. Beim Zurückkehren in die App (Tab/App wieder sichtbar) wird neu geladen,
 // damit Änderungen von einem anderen Gerät erscheinen.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { friendlyError } from '../lib/supabase'
 import type { Exam, Grade, Prefs, Subject } from '../types'
 import type { Backend } from './backend'
@@ -49,6 +49,12 @@ export function DataProvider({ backend, children }: { backend: Backend; children
   const [grades, setGrades] = useState<Grade[]>([])
   const [exams, setExams] = useState<Exam[]>([])
   const [prefs, setPrefs] = useState<Prefs>({})
+  const prefsRef = useRef(prefs) // aktueller Stand für setPref (Rückgängig bei Fehler)
+  useEffect(() => {
+    prefsRef.current = prefs
+  }, [prefs])
+  const prefsQueue = useRef<Promise<void>>(Promise.resolve())
+  const prefsError = useRef<string | null>(null)
 
   const reload = useCallback(async () => {
     try {
@@ -130,12 +136,20 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       },
 
       async setPref(key, v) {
-        const next = { ...prefs, [key]: v }
-        setPrefs(next) // sofort anzeigen
+        const before = prefsRef.current[key]
+        setPrefs((p) => ({ ...p, [key]: v })) // sofort anzeigen
+        // Nacheinander speichern: Sonst kann eine ältere Änderung nach einer neueren ankommen und sie überschreiben
+        const save = prefsQueue.current.then(() => backend.setPref(key, v))
+        prefsQueue.current = save.catch(() => {})
         try {
-          await backend.savePrefs(next)
+          await save
+          // Eine frühere Fehlermeldung beim Speichern der Einstellungen ist erledigt
+          setError((e) => (e === prefsError.current ? null : e))
         } catch (err) {
-          setError(friendlyError(err))
+          // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
+          setPrefs((p) => (p[key] === v ? { ...p, [key]: before } : p))
+          prefsError.current = friendlyError(err)
+          setError(prefsError.current)
         }
       },
     }

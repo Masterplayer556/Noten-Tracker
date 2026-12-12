@@ -70,11 +70,24 @@ begin
   end;
 end $$;
 
+-- set_pref ändert nur den einen Schlüssel (andere Einstellungen bleiben), null löscht ihn
+do $$
+begin
+  perform noten_tracker.set_pref('semester', '"2026-1"');
+  if (select data from noten_tracker.user_prefs) <> '{"semester": "2026-1"}'::jsonb then raise exception 'set_pref: neue Einstellung falsch'; end if;
+end $$;
+
 -- A hat noch alles (B konnte nichts ändern oder löschen)
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 do $$
 begin
   if (select grade from noten_tracker.grades where title = 'Test 1') <> 4.75 then raise exception 'B hat die Note von A geändert'; end if;
+  perform noten_tracker.set_pref('semester', '"2026-1"');
+  if (select data from noten_tracker.user_prefs) <> '{"targets": {"gesamt": 5}, "semester": "2026-1"}'::jsonb then
+    raise exception 'set_pref hat andere Einstellungen überschrieben';
+  end if;
+  perform noten_tracker.set_pref('semester', null);
+  if (select data from noten_tracker.user_prefs) <> '{"targets": {"gesamt": 5}}'::jsonb then raise exception 'set_pref null löscht nicht'; end if;
   if (select count(*) from noten_tracker.subjects) <> 1 then raise exception 'Fach von A fehlt'; end if;
   -- Fach löschen → Noten und Prüfungen verschwinden mit
   delete from noten_tracker.subjects;

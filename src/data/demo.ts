@@ -169,7 +169,9 @@ export function demoBackend(): Backend {
         data = { ...data, grades: data.grades.filter((g) => g.subject_id !== id), exams: data.exams.filter((e) => e.subject_id !== id) }
       write()
     },
-    async savePrefs(prefs) {
+    async setPref(key, value) {
+      const prefs = { ...data.prefs, [key]: value }
+      if (value === undefined) delete prefs[key]
       data = { ...data, prefs }
       write()
     },

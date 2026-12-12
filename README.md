@@ -52,7 +52,9 @@ Alles vom Noten-Tracker liegt im eigenen Schema **`noten_tracker`**. Du kannst a
 1. Links **SQL Editor** (Symbol `>_`) → **+ / New query**.
 2. Hier im Repository [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) öffnen → **Raw** → alles kopieren → im SQL Editor einfügen → **Run**. Unten muss „Success“ stehen.
    - Fragt Supabase nach einer „destructive operation“: Das kommt von den `revoke`-Zeilen, die Rechte *entfernen*. Mit **Run this query** bestätigen.
-3. Dasselbe mit [`supabase/migrations/002_block_anonymous.sql`](supabase/migrations/002_block_anonymous.sql). Das sperrt anonyme Gäste aus, falls eine andere App im Projekt solche erlaubt.
+3. Dasselbe mit allen weiteren Dateien in [`supabase/migrations/`](supabase/migrations/), der Reihe nach:
+   - `002_block_anonymous.sql`: sperrt anonyme Gäste aus, falls eine andere App im Projekt solche erlaubt
+   - `003_set_pref.sql`: Einstellungen einzeln speichern (zwei Geräte überschreiben sich nicht mehr)
 4. **Schema freigeben:** **Project Settings → Data API** (bzw. **API**) → bei **Exposed schemas** `noten_tracker` hinzufügen → **Save**. Ohne diesen Schritt meldet die App „Schema noch nicht freigegeben“.
 
 ### 3. Login einstellen

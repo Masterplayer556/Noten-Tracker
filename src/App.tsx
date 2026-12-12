@@ -24,7 +24,7 @@ export default function App() {
 function Gate() {
   const { session, loading } = useAuth()
   const userId = session?.user.id
-  const backend = useMemo(() => (userId ? supabaseBackend(userId) : null), [userId])
+  const backend = useMemo(() => (userId ? supabaseBackend() : null), [userId])
   if (loading) return <Loading />
   if (!session || !backend) return <LoginView />
   return (

@@ -21,7 +21,8 @@ export interface Backend {
   update<T extends Table>(table: T, id: string, input: RowInput<T>): Promise<Row<T>>
   /** Löscht eine Zeile. Ein Fach nimmt seine Noten und Prüfungen mit. */
   remove(table: Table, id: string): Promise<void>
-  savePrefs(prefs: Prefs): Promise<void>
+  /** Eine Einstellung speichern (undefined = löschen). Andere Einstellungen bleiben, wie sie in der Datenbank sind. */
+  setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): Promise<void>
 }
 
 // numeric-Spalten sicher als Zahl
@@ -53,7 +54,7 @@ const COLUMNS: Record<Table, string> = {
   exams: 'id, subject_id, title, date, weight',
 }
 
-export function supabaseBackend(userId: string): Backend {
+export function supabaseBackend(): Backend {
   return {
     async load() {
       const [s, g, e, p] = await Promise.all([
@@ -79,8 +80,9 @@ export function supabaseBackend(userId: string): Backend {
       // Noten und Prüfungen eines Fachs löscht die Datenbank mit (on delete cascade)
       check(await supabase.from(table).delete().eq('id', id))
     },
-    async savePrefs(prefs) {
-      check(await supabase.from('user_prefs').upsert({ user_id: userId, data: prefs, updated_at: new Date().toISOString() }))
+    async setPref(key, value) {
+      // Nur diesen Schlüssel ändern (003_set_pref.sql): Ein anderes Gerät überschreibt so nicht die übrigen Einstellungen
+      check(await supabase.rpc('set_pref', { pref_key: key, pref_value: value ?? null }))
     },
   }
 }
