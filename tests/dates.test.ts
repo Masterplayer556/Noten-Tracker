@@ -25,3 +25,12 @@ describe('dates', () => {
     expect(isDateKey('')).toBe(false)
   })
 })
+
+describe('isDateKey: nur echte Daten zwischen 2000 und 2100 (B23)', () => {
+  it('verwirft Tippfehler-Jahre und unmögliche Tage', () => {
+    expect(isDateKey('0202-03-01')).toBe(false)
+    expect(isDateKey('2026-02-31')).toBe(false)
+    expect(isDateKey('2101-01-01')).toBe(false)
+    expect(isDateKey('2028-02-29')).toBe(true)
+  })
+})

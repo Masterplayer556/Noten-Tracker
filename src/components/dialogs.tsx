@@ -1,6 +1,6 @@
 // Formulare: Note, kommende Prüfung, Fächer verwalten.
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useData } from '../data/DataProvider'
 import { isDateKey, todayKey } from '../lib/dates'
 import { formatGrade, parseNumber } from '../lib/grades'
@@ -17,6 +17,15 @@ export type DialogState =
 
 /** Fächerfarben zur Auswahl (gut unterscheidbar, hell und dunkel lesbar) */
 export const SUBJECT_COLORS = ['#2f4bd8', '#d6455d', '#1f9d6b', '#e08a1e', '#8a4fd8', '#0f9bb3', '#c2508f', '#6b8e23', '#b5651d', '#5a6b8c']
+
+const WEIGHT_ERROR = 'Das Gewicht muss zwischen 0.01 und 100 liegen (1 = normal, 2 = doppelt, 0.5 = halb).'
+const DATE_ERROR = 'Bitte ein gültiges Datum wählen (Jahr 2000–2100).'
+
+/** Gewicht auf zwei Stellen (wie in der Datenbank), zwischen 0.01 und 100 – sonst null */
+export function parseWeight(text: string): number | null {
+  const w = Math.round(parseNumber(text) * 100) / 100
+  return w >= 0.01 && w <= 100 ? w : null
+}
 
 /** Gemeinsame Logik: speichern mit "bitte warten" und verständlicher Fehlermeldung */
 function useSubmit(onDone: () => void) {
@@ -59,7 +68,9 @@ function SubjectSelect({ value, onChange }: { value: string; onChange: (v: strin
 
 export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { kind: 'grade' }>; onClose: () => void }) {
   const { grades, exams, subjects, saveGrade, deleteGrade, examToGrade } = useData()
-  const existing = grades.find((g) => g.id === state.gradeId)
+  // Beim Öffnen festhalten: Wird die Note inzwischen woanders gelöscht, bleibt das Fenster "Note bearbeiten"
+  const [existing] = useState(() => grades.find((g) => g.id === state.gradeId))
+  const gone = !!existing && !grades.some((g) => g.id === existing.id)
   const exam = exams.find((e) => e.id === state.examId) // "Prüfung ist geschrieben → Note eintragen"
   const [subjectId, setSubjectId] = useState(existing?.subject_id ?? exam?.subject_id ?? state.subjectId ?? subjects[0]?.id ?? '')
   const [title, setTitle] = useState(existing?.title ?? exam?.title ?? '')
@@ -68,27 +79,34 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
   const [date, setDate] = useState(existing?.date ?? exam?.date ?? todayKey())
   const { busy, error, setError, run } = useSubmit(onClose)
   const ask = useConfirm()
+  // "Note eintragen": schon gespeicherte Note, falls danach das Löschen der Prüfung gescheitert ist
+  const savedFromExam = useRef<string | undefined>(undefined)
 
   function submit(e: FormEvent) {
     e.preventDefault()
     const grade = parseNumber(gradeText)
-    const weight = parseNumber(weightText)
+    const weight = parseWeight(weightText)
+    if (!title.trim()) return setError('Bitte einen Titel eingeben.')
     if (!(grade >= 1 && grade <= 6)) return setError('Die Note muss zwischen 1 und 6 liegen.')
-    if (!(weight > 0 && weight <= 100)) return setError('Das Gewicht muss grösser als 0 sein (1 = normal, 2 = doppelt).')
-    if (!isDateKey(date)) return setError('Bitte ein Datum wählen.')
+    if (weight === null) return setError(WEIGHT_ERROR)
+    if (!isDateKey(date)) return setError(DATE_ERROR)
     const input = { subject_id: subjectId, title: title.trim(), grade: Math.round(grade * 100) / 100, weight, date }
-    void run(() => (exam ? examToGrade(exam.id, input) : saveGrade(input, existing?.id)))
+    void run(async () => {
+      if (exam) await examToGrade(exam.id, input, savedFromExam.current, (id) => (savedFromExam.current = id))
+      else await saveGrade(input, existing?.id)
+    })
   }
 
   return (
-    <Modal title={existing ? 'Note bearbeiten' : exam ? 'Note zur Prüfung' : 'Neue Note'} onClose={onClose}>
+    <Modal title={existing ? 'Note bearbeiten' : exam ? 'Note zur Prüfung' : 'Neue Note'} onClose={onClose} locked={busy}>
       <form className="space-y-3" onSubmit={submit}>
         <SubjectSelect value={subjectId} onChange={setSubjectId} />
         <label className="block">
           <span className="label">Titel</span>
           <input className="input" required maxLength={200} placeholder="z. B. Test Bruchrechnen" value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <div className="grid grid-cols-3 gap-3">
+        {/* Datum in voller Breite: im dritten Drittel wurde es auf dem Handy abgeschnitten */}
+        <div className="grid grid-cols-2 gap-3">
           <label className="block">
             <span className="label">Note</span>
             <input className="input num" inputMode="decimal" required placeholder="5.5" value={gradeText} onChange={(e) => setGradeText(e.target.value)} />
@@ -97,19 +115,20 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
             <span className="label">Gewicht</span>
             <input className="input num" inputMode="decimal" required value={weightText} onChange={(e) => setWeightText(e.target.value)} />
           </label>
-          <label className="block">
+          <label className="col-span-2 block">
             <span className="label">Datum</span>
             <input className="input px-2" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
         </div>
         <p className="muted text-xs">Gewicht: 1 = normal, 2 = zählt doppelt, 0.5 = halb.</p>
+        {gone && <Notice kind="error">Diesen Eintrag gibt es nicht mehr (auf einem anderen Gerät gelöscht?). Schliesse das Fenster.</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         <div className="flex gap-2 pt-1">
           {existing && (
             <button
               type="button"
               className="btn-danger"
-              disabled={busy}
+              disabled={busy || gone}
               onClick={async () => {
                 if (await ask({ title: 'Note löschen?', text: `„${existing.title}“ wird gelöscht.`, ok: 'Löschen', danger: true }))
                   void run(() => deleteGrade(existing.id))
@@ -118,7 +137,7 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
               Löschen
             </button>
           )}
-          <button className="btn-primary flex-1" disabled={busy}>
+          <button className="btn-primary flex-1" disabled={busy || gone}>
             {busy ? 'Speichern …' : 'Speichern'}
           </button>
         </div>
@@ -133,7 +152,8 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
 
 export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { kind: 'exam' }>; onClose: () => void }) {
   const { exams, subjects, saveExam, deleteExam } = useData()
-  const existing = exams.find((e) => e.id === state.examId)
+  const [existing] = useState(() => exams.find((e) => e.id === state.examId))
+  const gone = !!existing && !exams.some((e) => e.id === existing.id)
   const [subjectId, setSubjectId] = useState(existing?.subject_id ?? state.subjectId ?? subjects[0]?.id ?? '')
   const [title, setTitle] = useState(existing?.title ?? '')
   const [weightText, setWeightText] = useState(formatGrade(existing?.weight ?? 1))
@@ -143,14 +163,14 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const weight = parseNumber(weightText)
-    if (!(weight > 0 && weight <= 100)) return setError('Das Gewicht muss grösser als 0 sein (1 = normal, 2 = doppelt).')
-    if (!isDateKey(date)) return setError('Bitte ein Datum wählen.')
+    const weight = parseWeight(weightText)
+    if (weight === null) return setError(WEIGHT_ERROR)
+    if (!isDateKey(date)) return setError(DATE_ERROR)
     void run(() => saveExam({ subject_id: subjectId, title: title.trim() || 'Prüfung', weight, date }, existing?.id))
   }
 
   return (
-    <Modal title={existing ? 'Prüfung bearbeiten' : 'Kommende Prüfung'} onClose={onClose}>
+    <Modal title={existing ? 'Prüfung bearbeiten' : 'Kommende Prüfung'} onClose={onClose} locked={busy}>
       <form className="space-y-3" onSubmit={submit}>
         <SubjectSelect value={subjectId} onChange={setSubjectId} />
         <label className="block">
@@ -167,14 +187,15 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
             <input className="input num" inputMode="decimal" required value={weightText} onChange={(e) => setWeightText(e.target.value)} />
           </label>
         </div>
-        <p className="muted text-xs">Der Notenrechner zählt alle kommenden Prüfungen eines Fachs bis zum Schuljahresende mit.</p>
+        <p className="muted text-xs">Der Notenrechner zählt alle kommenden Prüfungen eines Fachs bis zum Ende des Halbjahrs mit (31. Januar bzw. 31. Juli).</p>
+        {gone && <Notice kind="error">Diesen Eintrag gibt es nicht mehr (auf einem anderen Gerät gelöscht?). Schliesse das Fenster.</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         <div className="flex gap-2 pt-1">
           {existing && (
             <button
               type="button"
               className="btn-danger"
-              disabled={busy}
+              disabled={busy || gone}
               onClick={async () => {
                 if (await ask({ title: 'Prüfung löschen?', text: `„${existing.title}“ wird gelöscht.`, ok: 'Löschen', danger: true }))
                   void run(() => deleteExam(existing.id))
@@ -183,7 +204,7 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
               Löschen
             </button>
           )}
-          <button className="btn-primary flex-1" disabled={busy}>
+          <button className="btn-primary flex-1" disabled={busy || gone}>
             {busy ? 'Speichern …' : 'Speichern'}
           </button>
         </div>
@@ -274,7 +295,7 @@ export function SubjectsDialog({ onClose }: { onClose: () => void }) {
   )
 
   return (
-    <Modal title="Fächer" onClose={onClose}>
+    <Modal title="Fächer" onClose={onClose} locked={busy}>
       <ul className="divide-y divide-(--line)">
         {subjects.map((s) =>
           editing === s.id ? (
@@ -295,6 +316,12 @@ export function SubjectsDialog({ onClose }: { onClose: () => void }) {
           ),
         )}
       </ul>
+      {/* Fehler beim Löschen (beim Bearbeiten steht er im Formular) */}
+      {error && editing === null && (
+        <div className="mt-3">
+          <Notice kind="error">{error}</Notice>
+        </div>
+      )}
       <div className="mt-3">
         {editing === 'new' ? (
           form

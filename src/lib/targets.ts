@@ -1,7 +1,7 @@
 // Notenziele pro Fach (Zeugnisnote) und für den Gesamtschnitt, plus "Was wäre, wenn".
 // Gespeichert in der Datenbank (Tabelle user_prefs, Schlüssel "targets"), also auf allen Geräten gleich.
 
-import { ceil2, requiredGrade, roundToHalf, weightedAverage, type Weighted } from './grades'
+import { aboveMax, atOrBelowMin, ceil2, requiredGrade, roundToHalf, weightedAverage, type Weighted } from './grades'
 
 /** Schlüssel für das Ziel des Gesamtschnitts (Fächer nutzen ihre id) */
 export const OVERALL = 'gesamt'
@@ -44,8 +44,8 @@ export type TargetStatus =
 export function targetStatus(grades: Weighted[], target: number, upcomingWeight = 1): TargetStatus {
   const avg = weightedAverage(grades)!
   const needed = requiredGrade(grades, reportThreshold(target), upcomingWeight > 0 ? upcomingWeight : 1)
-  if (roundToHalf(avg) >= target) return { state: 'reached', keep: needed > 1 ? ceil2(needed) : null }
-  if (needed > 6) return { state: 'out-of-reach' }
+  if (roundToHalf(avg) >= target) return { state: 'reached', keep: atOrBelowMin(needed) ? null : ceil2(needed) }
+  if (aboveMax(needed)) return { state: 'out-of-reach' }
   return { state: 'needs', grade: ceil2(needed) }
 }
 

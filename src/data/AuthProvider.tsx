@@ -12,6 +12,8 @@ interface AuthValue {
   recovery: boolean
   signIn: (email: string, password: string) => Promise<void>
   changePassword: (password: string) => Promise<void>
+  /** "Neues Passwort"-Modus beenden (Konto-Fenster ohne neues Passwort geschlossen) */
+  endRecovery: () => void
   signOut: () => Promise<void>
 }
 
@@ -29,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
+      if (event === 'SIGNED_OUT') setRecovery(false)
       setSession(s)
     })
     return () => data.subscription.unsubscribe()
@@ -47,10 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw error
       setRecovery(false)
     },
+    endRecovery() {
+      setRecovery(false)
+    },
     async signOut() {
-      const { error } = await supabase.auth.signOut()
-      // Offline klappt das Abmelden beim Server nicht – dann wenigstens auf diesem Gerät
-      if (error) await supabase.auth.signOut({ scope: 'local' })
+      // Nur auf diesem Gerät abmelden (Standard wäre "global": alle Geräte und alle Apps im Projekt).
+      // Klappt auch offline.
+      await supabase.auth.signOut({ scope: 'local' })
     },
   }
 

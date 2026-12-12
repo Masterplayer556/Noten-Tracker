@@ -11,7 +11,10 @@ export const supabaseConfigured = Boolean(url?.trim() && anonKey?.trim())
 export const DB_SCHEMA = 'noten_tracker'
 
 export const supabase = createClient(url?.trim() || 'http://localhost', anonKey?.trim() || 'fehlt', {
-  auth: { persistSession: true, autoRefreshToken: true },
+  // Eigener Speicherplatz für die Anmeldung: Alle GitHub-Pages-Apps eines Kontos teilen sich eine Adresse
+  // (<name>.github.io). Mit dem Standard-Schlüssel würden sich Apps mit demselben Supabase-Projekt
+  // gegenseitig an- und abmelden (oder einen anonymen Gast einer anderen App übernehmen).
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'noten-tracker-auth' },
   db: { schema: DB_SCHEMA },
 })
 
@@ -28,8 +31,14 @@ export function friendlyError(err: unknown): string {
   if (/jwt|refresh token|session (missing|expired)/i.test(msg)) return 'Deine Anmeldung ist abgelaufen. Bitte ab- und wieder anmelden.'
   if (/invalid schema|schema must be one of|PGRST106/i.test(msg))
     return 'Das Schema „noten_tracker“ ist in Supabase noch nicht freigegeben: Project Settings → Data API → Exposed schemas (siehe README).'
+  if (/members/i.test(msg) && /could not find the table|relation .* does not exist/i.test(msg))
+    return 'Die Datenbank ist nicht auf dem neusten Stand: Führe die fehlenden Dateien aus supabase/migrations im Supabase SQL Editor aus (siehe README).'
   if (/could not find the table|relation .* does not exist/i.test(msg))
     return 'Die Datenbank ist noch nicht eingerichtet: Führe supabase/migrations/001_init.sql im Supabase SQL Editor aus (siehe README).'
+  if (/PGRST116|cannot coerce the result to a single json object/i.test(msg))
+    return 'Diesen Eintrag gibt es nicht mehr (auf einem anderen Gerät gelöscht?). Bitte neu laden.'
+  if (/violates check constraint/i.test(msg))
+    return 'Die Datenbank hat die Eingabe abgelehnt (z. B. leerer Titel, Note ausserhalb 1–6 oder unmögliches Datum). Bitte prüfen.'
   if (/rate limit/i.test(msg)) return 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.'
   return msg
 }

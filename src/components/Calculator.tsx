@@ -1,14 +1,28 @@
 // Notenrechner für ein Fach: "Welche Note brauche ich?" – auch für alle kommenden Prüfungen – und "Was wäre, wenn …"
 
 import { useState } from 'react'
-import { formatShort } from '../lib/dates'
+import { formatShort, type DateKey } from '../lib/dates'
 import { totalWeight } from '../lib/exams'
-import { ceil2, formatGrade, parseNumber, requiredGrade, type Weighted } from '../lib/grades'
+import { aboveMax, atOrBelowMin, ceil2, formatGrade, parseNumber, requiredGrade, type Weighted } from '../lib/grades'
 import { reportThreshold, whatIf } from '../lib/targets'
 import type { Exam } from '../types'
 import { toneClass } from './ui'
 
-export function Calculator({ grades, initialTarget, upcoming }: { grades: Weighted[]; initialTarget?: number; upcoming: Exam[] }) {
+export function Calculator({
+  grades,
+  initialTarget,
+  upcoming,
+  until,
+  scope,
+}: {
+  grades: Weighted[]
+  initialTarget?: number
+  upcoming: Exam[]
+  /** Bis wann die kommenden Prüfungen zählen (Ende des Halbjahrs) */
+  until?: DateKey
+  /** Bei "Alle Noten": Semester, mit dessen Noten gerechnet wird */
+  scope?: string
+}) {
   const [targetText, setTargetText] = useState(formatGrade(initialTarget ?? 4.5))
   const [weightText, setWeightText] = useState(formatGrade(upcoming[0]?.weight ?? 1))
   const [forReport, setForReport] = useState(true)
@@ -17,10 +31,12 @@ export function Calculator({ grades, initialTarget, upcoming }: { grades: Weight
   const target = parseNumber(targetText)
   const weight = parseNumber(weightText)
   const valid = target >= 1 && target <= 6 && weight > 0
+  // Im Zeugnis gibt es nur halbe Noten: Ziel 4.2 heisst also mindestens eine 4.5
+  const reportTarget = Math.ceil(target * 2 - 1e-9) / 2
   // Für die Zeugnisnote reicht ein Schnitt, der aufgerundet wird: 5 im Zeugnis ab Schnitt 4.75
-  const effective = forReport ? reportThreshold(target) : target
+  const effective = forReport ? reportThreshold(reportTarget) : target
   const needed = valid ? requiredGrade(grades, effective, weight) : NaN
-  const goal = forReport ? `für eine ${formatGrade(target)} im Zeugnis` : `für einen Schnitt von ${formatGrade(target)}`
+  const goal = forReport ? `für eine ${formatGrade(reportTarget)} im Zeugnis` : `für einen Schnitt von ${formatGrade(target)}`
 
   // Alle kommenden Prüfungen zusammen (mit ihren Gewichten): Welche Note braucht es in jeder davon?
   const upcomingWeight = totalWeight(upcoming)
@@ -32,6 +48,7 @@ export function Calculator({ grades, initialTarget, upcoming }: { grades: Weight
 
   return (
     <div className="sheet-2 mt-3 space-y-4 p-4">
+      {scope && <p className="muted text-xs font-semibold">Rechnet mit den Noten von {scope}.</p>}
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
           <span className="label">Ziel</span>
@@ -49,9 +66,9 @@ export function Calculator({ grades, initialTarget, upcoming }: { grades: Weight
 
       <div className="text-[15px]">
         {!valid && <span className="muted">Ziel zwischen 1 und 6 und Gewicht grösser als 0 eingeben.</span>}
-        {valid && needed > 6 && <>Mit einer Prüfung nicht erreichbar (bräuchte {formatGrade(ceil2(needed))}).</>}
-        {valid && needed <= 1 && <>Schon sicher – jede Note reicht.</>}
-        {valid && needed > 1 && needed <= 6 && (
+        {valid && aboveMax(needed) && <>Mit einer Prüfung nicht erreichbar (bräuchte {formatGrade(ceil2(needed))}).</>}
+        {valid && atOrBelowMin(needed) && <>Schon sicher – jede Note reicht.</>}
+        {valid && !aboveMax(needed) && !atOrBelowMin(needed) && (
           <div className="flex items-center gap-4">
             <span className="num ink-accent text-5xl">{formatGrade(ceil2(needed))}</span>
             <span className="font-semibold">brauchst du mindestens in der nächsten Prüfung {goal}.</span>
@@ -62,7 +79,8 @@ export function Calculator({ grades, initialTarget, upcoming }: { grades: Weight
       {upcoming.length > 0 && (
         <div className="border-t border-(--line) pt-3 text-[15px]">
           <div className="font-bold">
-            Noch {upcoming.length} {upcoming.length === 1 ? 'Prüfung' : 'Prüfungen'} bis Schuljahresende
+            Noch {upcoming.length} {upcoming.length === 1 ? 'Prüfung' : 'Prüfungen'}
+            {until ? ` bis ${formatShort(until)}` : ''}
           </div>
           <ul className="muted mt-1 text-sm">
             {upcoming.map((e) => (
@@ -74,9 +92,9 @@ export function Calculator({ grades, initialTarget, upcoming }: { grades: Weight
           </ul>
           {valid && upcoming.length > 1 && (
             <p className="mt-2 font-semibold">
-              {neededAll > 6 ? (
+              {aboveMax(neededAll) ? (
                 `Auch mit allen ${upcoming.length} Prüfungen nicht erreichbar (bräuchte je ${formatGrade(ceil2(neededAll))}).`
-              ) : neededAll <= 1 ? (
+              ) : atOrBelowMin(neededAll) ? (
                 `Mit den ${upcoming.length} Prüfungen schon sicher – jede Note reicht.`
               ) : (
                 <>

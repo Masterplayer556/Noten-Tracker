@@ -3,10 +3,11 @@
 // Lite-Version: nur online. Beim Zurückkehren in die App (Tab/App wieder sichtbar) wird neu geladen,
 // damit Änderungen von einem anderen Gerät erscheinen.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { friendlyError } from '../lib/supabase'
 import type { Exam, Grade, Prefs, Subject } from '../types'
 import type { Backend } from './backend'
+import { asTargets, withTarget } from '../lib/targets'
 
 export type SubjectInput = Pick<Subject, 'name' | 'color'>
 export type GradeInput = Omit<Grade, 'id'>
@@ -14,6 +15,8 @@ export type ExamInput = Omit<Exam, 'id'>
 
 interface DataValue {
   loading: boolean
+  /** true, sobald die Daten mindestens einmal geladen wurden (sonst wäre "keine Fächer" nur ein Ladefehler) */
+  loaded: boolean
   error: string | null
   subjects: Subject[]
   subjectById: Map<string, Subject>
@@ -23,12 +26,17 @@ interface DataValue {
   reload: () => Promise<void>
   saveSubject: (input: SubjectInput, id?: string) => Promise<void>
   deleteSubject: (id: string) => Promise<void>
-  saveGrade: (input: GradeInput, id?: string) => Promise<void>
+  /** Speichert eine Note (neu oder bearbeitet) und gibt sie zurück */
+  saveGrade: (input: GradeInput, id?: string) => Promise<Grade>
   deleteGrade: (id: string) => Promise<void>
   saveExam: (input: ExamInput, id?: string) => Promise<void>
   deleteExam: (id: string) => Promise<void>
-  /** Prüfung ist geschrieben: als Note speichern und aus "Kommende Prüfungen" entfernen */
-  examToGrade: (examId: string, input: GradeInput) => Promise<void>
+  /**
+   * Prüfung ist geschrieben: als Note speichern und aus "Kommende Prüfungen" entfernen.
+   * `gradeId`: Note aus einem früheren, halb gescheiterten Versuch (wird aktualisiert statt doppelt angelegt).
+   * `onSaved` meldet die id der Note, sobald sie gespeichert ist – auch wenn danach das Löschen scheitert.
+   */
+  examToGrade: (examId: string, input: GradeInput, gradeId: string | undefined, onSaved: (gradeId: string) => void) => Promise<void>
   setPref: <K extends keyof Prefs>(key: K, value: Prefs[K]) => Promise<void>
 }
 
@@ -39,19 +47,35 @@ const upsertIn = <T extends { id: string }>(list: T[], row: T, id?: string) => (
 
 export function DataProvider({ backend, children }: { backend: Backend; children: ReactNode }) {
   const [loading, setLoading] = useState(true)
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [grades, setGrades] = useState<Grade[]>([])
   const [exams, setExams] = useState<Exam[]>([])
   const [prefs, setPrefs] = useState<Prefs>({})
+  const prefsRef = useRef(prefs) // aktueller Stand für setPref (Rückgängig bei Fehler)
+  useEffect(() => {
+    prefsRef.current = prefs
+  }, [prefs])
+  const prefsQueue = useRef<Promise<void>>(Promise.resolve())
+  const prefsError = useRef<string | null>(null)
+
+  // Schutz vor veralteten Antworten: Ein Laden, das vor einer eigenen Änderung gestartet ist und erst danach
+  // ankommt, würde die gerade gespeicherte Note wieder ausblenden. Solche Antworten werden verworfen.
+  const version = useRef(0) // steigt nach jeder eigenen Änderung
+  const reloadSeq = useRef(0) // nur das neueste Laden zählt
 
   const reload = useCallback(async () => {
+    const seq = ++reloadSeq.current
+    const startVersion = version.current
     try {
       const data = await backend.load()
+      if (seq !== reloadSeq.current || startVersion !== version.current) return
       setSubjects(data.subjects)
       setGrades(data.grades)
       setExams(data.exams)
       setPrefs(data.prefs)
+      setLoaded(true)
       setError(null)
     } catch (err) {
       setError(friendlyError(err))
@@ -72,17 +96,46 @@ export function DataProvider({ backend, children }: { backend: Backend; children
   const value = useMemo((): DataValue => {
     const subjectById = new Map(subjects.map((s) => [s.id, s]))
 
+    /** Eigene Änderung an den Server schicken (merkt sich, dass laufendes Laden veraltet ist) */
+    async function mutate<T>(request: Promise<T>): Promise<T> {
+      try {
+        return await request
+      } finally {
+        version.current++
+      }
+    }
+
     async function saveGrade(input: GradeInput, id?: string) {
-      const saved = id ? await backend.update('grades', id, input) : await backend.insert('grades', input)
+      const saved = id ? await mutate(backend.update('grades', id, input)) : await mutate(backend.insert('grades', input))
       setGrades((list) => upsertIn(list, saved, id))
+      return saved
     }
     async function deleteExam(id: string) {
-      await backend.remove('exams', id)
+      await mutate(backend.remove('exams', id))
       setExams((list) => list.filter((e) => e.id !== id))
+    }
+
+    async function setPref<K extends keyof Prefs>(key: K, v: Prefs[K]) {
+      const before = prefsRef.current[key]
+      setPrefs((p) => ({ ...p, [key]: v })) // sofort anzeigen
+      // Nacheinander speichern: Sonst kann eine ältere Änderung nach einer neueren ankommen und sie überschreiben
+      const save = prefsQueue.current.then(() => mutate(backend.setPref(key, v)))
+      prefsQueue.current = save.catch(() => {})
+      try {
+        await save
+        // Eine frühere Fehlermeldung beim Speichern der Einstellungen ist erledigt
+        setError((e) => (e === prefsError.current ? null : e))
+      } catch (err) {
+        // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
+        setPrefs((p) => (p[key] === v ? { ...p, [key]: before } : p))
+        prefsError.current = friendlyError(err)
+        setError(prefsError.current)
+      }
     }
 
     return {
       loading,
+      loaded,
       error,
       subjects,
       subjectById,
@@ -92,46 +145,43 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       reload,
 
       async saveSubject(input, id) {
-        const saved = id ? await backend.update('subjects', id, input) : await backend.insert('subjects', input)
+        const saved = id ? await mutate(backend.update('subjects', id, input)) : await mutate(backend.insert('subjects', input))
         setSubjects((list) => upsertIn(list, saved, id))
       },
       async deleteSubject(id) {
-        await backend.remove('subjects', id)
+        await mutate(backend.remove('subjects', id))
         // Noten und Prüfungen des Fachs verschwinden mit
         setSubjects((list) => list.filter((s) => s.id !== id))
         setGrades((list) => list.filter((g) => g.subject_id !== id))
         setExams((list) => list.filter((e) => e.subject_id !== id))
+        // Ziel des Fachs aus den Einstellungen entfernen
+        const targets = asTargets(prefsRef.current.targets)
+        if (id in targets) await setPref('targets', withTarget(targets, id, null))
       },
 
       saveGrade,
       async deleteGrade(id) {
-        await backend.remove('grades', id)
+        await mutate(backend.remove('grades', id))
         setGrades((list) => list.filter((g) => g.id !== id))
       },
 
       async saveExam(input, id) {
-        const saved = id ? await backend.update('exams', id, input) : await backend.insert('exams', input)
+        const saved = id ? await mutate(backend.update('exams', id, input)) : await mutate(backend.insert('exams', input))
         setExams((list) => upsertIn(list, saved, id))
       },
       deleteExam,
-      async examToGrade(examId, input) {
+      async examToGrade(examId, input, gradeId, onSaved) {
         // Erst die Note speichern, dann die Prüfung löschen: Geht dazwischen etwas schief,
-        // ist höchstens die Prüfung noch da – die Note geht nie verloren.
-        await saveGrade(input)
+        // ist höchstens die Prüfung noch da – die Note geht nie verloren. Beim nächsten Versuch
+        // wird dieselbe Note aktualisiert (gradeId), nicht ein zweites Mal angelegt.
+        const saved = await saveGrade(input, gradeId)
+        onSaved(saved.id)
         await deleteExam(examId)
       },
 
-      async setPref(key, v) {
-        const next = { ...prefs, [key]: v }
-        setPrefs(next) // sofort anzeigen
-        try {
-          await backend.savePrefs(next)
-        } catch (err) {
-          setError(friendlyError(err))
-        }
-      },
+      setPref,
     }
-  }, [loading, error, subjects, grades, exams, prefs, reload, backend])
+  }, [loading, loaded, error, subjects, grades, exams, prefs, reload, backend])
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }

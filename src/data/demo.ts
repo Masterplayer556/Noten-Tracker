@@ -49,12 +49,14 @@ export function demoSeed(today: DateKey = todayKey()): AllData {
     { id: 'bio', name: 'Biologie', color: '#8a4fd8', created_at: '5' },
   ]
 
-  // Aktuelles Semester: Noten gleichmässig vom Semesterbeginn bis gestern verteilt
+  // Aktuelles Semester: Noten gleichmässig vom Semesterbeginn bis gestern verteilt. Kurz nach
+  // Semesterbeginn liegen dann mehrere am selben Tag (am ersten Tag alle heute) – Hauptsache, das
+  // aktuelle Semester ist nicht leer.
   const [semStart] = semesterRange(semesterOf(today).key)
-  const end = addDays(today, -1)
-  const span = Math.max(daysBetween(semStart, end), 10)
-  const start = daysBetween(semStart, end) >= 10 ? semStart : addDays(end, -span)
-  const at = (fraction: number) => addDays(start, Math.round(span * fraction))
+  const yesterday = addDays(today, -1)
+  const end = yesterday >= semStart ? yesterday : today
+  const span = daysBetween(semStart, end)
+  const at = (fraction: number) => addDays(semStart, Math.round(span * fraction))
 
   let n = 0
   const g = (subject_id: string, date: DateKey, grade: number, title: string, weight = 1): Grade => ({
@@ -104,10 +106,19 @@ export function demoSeed(today: DateKey = todayKey()): AllData {
   return { subjects, grades, exams, prefs }
 }
 
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+const rowsWithId = (x: unknown) => Array.isArray(x) && x.every((r) => isObject(r) && typeof r.id === 'string')
+
+/** Gespeicherte Demo-Daten grob prüfen (z. B. ein alter oder kaputter Stand) – sonst Beispieldaten */
+export function isDemoData(x: unknown): x is AllData {
+  return isObject(x) && rowsWithId(x.subjects) && rowsWithId(x.grades) && rowsWithId(x.exams) && isObject(x.prefs)
+}
+
 function read(): AllData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw) as AllData
+    const data: unknown = raw ? JSON.parse(raw) : null
+    if (isDemoData(data)) return data
   } catch {
     /* kein Speicher (z. B. privates Fenster) → Beispieldaten */
   }
@@ -160,7 +171,9 @@ export function demoBackend(): Backend {
         data = { ...data, grades: data.grades.filter((g) => g.subject_id !== id), exams: data.exams.filter((e) => e.subject_id !== id) }
       write()
     },
-    async savePrefs(prefs) {
+    async setPref(key, value) {
+      const prefs = { ...data.prefs, [key]: value }
+      if (value === undefined) delete prefs[key]
       data = { ...data, prefs }
       write()
     },

@@ -10,6 +10,7 @@ import { GradesPage } from './components/GradesPage'
 import { LoginView } from './components/LoginView'
 import { Logo } from './components/Logo'
 import { SetupView } from './components/SetupView'
+import { ThemeButton } from './components/ThemeButton'
 import { Notice } from './components/ui'
 import { supabaseConfigured } from './lib/supabase'
 
@@ -22,9 +23,11 @@ export default function App() {
 // ---------------------------------------------------------------------
 
 function Gate() {
-  const { session, loading } = useAuth()
+  const { session: anySession, loading } = useAuth()
+  // Anonyme Gäste (aus einer anderen App im selben Projekt) zählen nicht als angemeldet
+  const session = anySession?.user.is_anonymous ? null : anySession
   const userId = session?.user.id
-  const backend = useMemo(() => (userId ? supabaseBackend(userId) : null), [userId])
+  const backend = useMemo(() => (userId ? supabaseBackend() : null), [userId])
   if (loading) return <Loading />
   if (!session || !backend) return <LoginView />
   return (
@@ -36,7 +39,7 @@ function Gate() {
 }
 
 function SignedIn({ email }: { email: string }) {
-  const { recovery } = useAuth()
+  const { recovery, endRecovery } = useAuth()
   const [account, setAccount] = useState(false)
   // Über einen "Passwort zurücksetzen"-Link gekommen: gleich das Konto-Fenster öffnen
   useEffect(() => {
@@ -51,7 +54,15 @@ function SignedIn({ email }: { email: string }) {
         </button>
       }
     >
-      {account && <AccountDialog email={email} onClose={() => setAccount(false)} />}
+      {account && (
+        <AccountDialog
+          email={email}
+          onClose={() => {
+            setAccount(false)
+            endRecovery() // sonst öffnet sich "Neues Passwort" nach jedem Anmelden wieder
+          }}
+        />
+      )}
     </Main>
   )
 }
@@ -108,16 +119,18 @@ function Loading() {
 }
 
 function Main({ headerButton, banner, children }: { headerButton?: ReactNode; banner?: ReactNode; children?: ReactNode }) {
-  const { loading, error, subjects, reload } = useData()
+  const { loading, loaded, error, subjects, reload } = useData()
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const close = () => setDialog(null)
 
   return (
-    <div className="min-h-dvh">
+    // Seitlicher Abstand für die Notch im Querformat (viewport-fit=cover)
+    <div className="min-h-dvh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <header className="sticky top-0 z-20 border-b border-(--line) bg-(--paper)/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 md:px-6">
           <Logo />
           <span className="flex-1" />
+          <ThemeButton />
           <button className="btn px-3 text-sm" onClick={() => setDialog({ kind: 'subjects' })}>
             Fächer
           </button>
@@ -140,13 +153,14 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
             </button>
           </div>
         )}
-        {loading ? <Loading /> : <GradesPage open={setDialog} />}
+        {/* Erstes Laden gescheitert (z. B. offline): nur die Fehlermeldung, nicht "Willkommen, lege Fächer an" */}
+        {loading ? <Loading /> : loaded && <GradesPage open={setDialog} />}
       </main>
 
       {/* Handy: runder Knopf unten rechts für eine neue Note */}
       {!loading && subjects.length > 0 && (
         <button
-          className="btn-primary fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 h-14 w-14 rounded-full p-0 text-3xl shadow-lg sm:hidden"
+          className="btn-primary fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 h-14 w-14 rounded-full p-0 text-3xl shadow-lg sm:hidden"
           aria-label="Neue Note"
           onClick={() => setDialog({ kind: 'grade' })}
         >

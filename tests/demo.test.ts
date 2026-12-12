@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { demoBackend, demoSeed } from '../src/data/demo'
+import { demoBackend, demoSeed, isDemoData } from '../src/data/demo'
 import { inSemester, semesterOf } from '../src/lib/grades'
 
 describe('demoSeed', () => {
@@ -9,9 +9,12 @@ describe('demoSeed', () => {
     expect(grades.every((g) => g.date < today)).toBe(true)
     expect(inSemester(grades, semesterOf(today).key).length).toBeGreaterThanOrEqual(10)
   })
-  it('auch kurz nach Semesterbeginn gibt es Noten vor heute', () => {
-    const today = '2027-02-03'
-    expect(demoSeed(today).grades.every((g) => g.date < today)).toBe(true)
+  it('auch kurz nach Semesterbeginn hat das aktuelle Semester Noten, keine in der Zukunft (B22)', () => {
+    for (const today of ['2027-02-01', '2027-02-03', '2026-08-01', '2026-08-05']) {
+      const { grades } = demoSeed(today)
+      expect(grades.every((g) => g.date <= today)).toBe(true)
+      expect(inSemester(grades, semesterOf(today).key).length).toBeGreaterThanOrEqual(10)
+    }
   })
   it('eine Prüfung ist vorbei (→ Note eintragen), die anderen kommen noch', () => {
     const today = '2026-12-11'
@@ -45,5 +48,17 @@ describe('demoBackend', () => {
     expect(data.grades.some((g) => g.subject_id === 'mathe')).toBe(false)
     expect(data.exams.some((e) => e.subject_id === 'mathe')).toBe(false)
     expect(data.subjects.some((s) => s.id === 'mathe')).toBe(false)
+  })
+})
+
+describe('isDemoData (gespeicherter Demo-Stand)', () => {
+  it('nimmt gültige Daten an', () => {
+    expect(isDemoData(demoSeed('2026-12-11'))).toBe(true)
+  })
+  it('verwirft alte oder kaputte Stände (B7)', () => {
+    const { subjects, grades, prefs } = demoSeed('2026-12-11')
+    expect(isDemoData({ subjects, grades, prefs })).toBe(false) // ohne exams
+    expect(isDemoData(null)).toBe(false)
+    expect(isDemoData({ subjects: [{}], grades: [], exams: [], prefs: {} })).toBe(false)
   })
 })

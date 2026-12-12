@@ -19,6 +19,7 @@ export function OverallCard({
   gradeCount,
   target,
   onTarget,
+  planning,
 }: {
   average: OverallAverage
   subjects: Subject[] // Fächer mit Noten, in Anzeige-Reihenfolge
@@ -29,12 +30,15 @@ export function OverallCard({
   gradeCount: number
   target: number | undefined
   onTarget: (v: number | null) => void
+  /** false = abgeschlossenes Semester oder "Alle Noten": keine Hinweise, was noch fehlt */
+  planning: boolean
 }) {
   const reports = subjects.map((s) => average.reports.get(s.id)!)
   const insufficient = reports.filter((x) => x < 4).length
   const missing = target ? missingHalfSteps(reports, target) : 0
+  const showMissing = planning && missing > 0
   // Vorschläge: Fächer, die am nächsten an der nächsten halben Note sind
-  const hints = missing > 0 ? closestToNextStep(subjects.map((s) => ({ id: s.id, average: averages.get(s.id)! }))).slice(0, Math.min(3, missing + 1)) : []
+  const hints = showMissing ? closestToNextStep(subjects.map((s) => ({ id: s.id, average: averages.get(s.id)! }))).slice(0, Math.min(3, missing + 1)) : []
   const subjectName = (id: string) => subjects.find((s) => s.id === id)?.name ?? ''
 
   return (
@@ -70,7 +74,7 @@ export function OverallCard({
                 </span>
               ))}
           </div>
-          {missing > 0 && (
+          {showMissing && (
             <div className="sheet-2 mt-3 p-3 text-sm">
               <p className="font-bold">
                 Es {missing === 1 ? 'fehlt' : 'fehlen'} noch <span className="ink-accent">{missing} halbe {missing === 1 ? 'Note' : 'Noten'}</span> in den Zeugnisnoten.

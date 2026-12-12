@@ -11,12 +11,20 @@ on:
     - cron: '23 5 */3 * *' # alle 3 Tage um 05:23 UTC
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  actions: write # nur für "Workflow aktiv halten"
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
+      # GitHub schaltet zeitgesteuerte Workflows in öffentlichen Repositorys nach 60 Tagen ohne Commits ab.
+      # Sich selbst wieder "einschalten" setzt diese Frist zurück, so läuft der Ping auch ohne neue Commits weiter.
+      - name: Workflow aktiv halten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keep-alive.yml/enable"
+
       - name: Datenbank anfragen
         env:
           URL: ${{ secrets.VITE_SUPABASE_URL }}

@@ -11,17 +11,19 @@ import {
   overallAverage,
   pickSemester,
   semesterChoice,
+  semesterLabel,
   semesterOf,
   semesterRange,
   weightedAverage,
 } from '../lib/grades'
-import { overallTrend, trendDelta } from '../lib/gradeStats'
+import { overallDelta, overallTrend } from '../lib/gradeStats'
 import { OVERALL, asTargets, withTarget } from '../lib/targets'
 import type { DialogState } from './dialogs'
 import { ExamsSection } from './ExamsSection'
 import { OverallCard } from './OverallCard'
 import { SubjectCard } from './SubjectCard'
 import { Dot } from './ui'
+import type { Exam } from '../types'
 
 export function GradesPage({ open }: { open: (d: DialogState) => void }) {
   const { subjects, subjectById, grades, exams, prefs, setPref } = useData()
@@ -31,15 +33,16 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
   const targets = asTargets(prefs.targets)
   const setTarget = (key: string, v: number | null) => void setPref('targets', withTarget(targets, key, v))
 
-  // Alle Semester mit Noten plus das aktuelle – neueste zuerst
+  // Alle Semester mit Noten plus das aktuelle und das gewählte (auch wenn dort keine Noten mehr sind) – neueste zuerst
   const semesterOptions = useMemo(() => {
     const map = new Map([[current.key, current.label]])
+    if (semester !== ALL_SEMESTERS) map.set(semester, semesterLabel(semester))
     for (const g of grades) {
       const s = semesterOf(g.date)
       map.set(s.key, s.label)
     }
     return [...map].sort((a, b) => b[0].localeCompare(a[0]))
-  }, [grades, current.key, current.label])
+  }, [grades, current.key, current.label, semester])
 
   const visible = inSemester(grades, semester)
   const bySubject = groupBySubject(visible)
@@ -48,11 +51,15 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
   const average = overallAverage(withGrades.flatMap((s) => bySubject.get(s.id)!))
   const averages = new Map(withGrades.map((s) => [s.id, weightedAverage(bySubject.get(s.id)!)!]))
   const trend = overallTrend(visible)
-  const delta = trendDelta(trend, addDays(today, -30))
+  const delta = overallDelta(visible, addDays(today, -30))
 
-  // Kommende Prüfungen bis Ende des gewählten Semesters ("Alle Noten": aktuelles Semester)
-  const semesterEnd = semesterRange(semester === ALL_SEMESTERS ? current.key : semester)[1]
-  const upcoming = upcomingBySubject(exams, today, semesterEnd)
+  // Planen (Ziele, Rechner, kommende Prüfungen) geht nur fürs laufende oder ein kommendes Semester.
+  // "Alle Noten" plant mit dem aktuellen Semester; ein vergangenes Semester ist abgeschlossen.
+  const planSemester = semester === ALL_SEMESTERS ? current.key : semester
+  const [planStart, planEnd] = semesterRange(planSemester)
+  const planning = planEnd >= today
+  const upcoming = planning ? upcomingBySubject(exams, planStart > today ? planStart : today, planEnd) : new Map<string, Exam[]>()
+  const planBySubject = semester === ALL_SEMESTERS ? groupBySubject(inSemester(grades, current.key)) : bySubject
 
   // Gemeinsame Zeitachse für alle Graphen: erste Note bis heute (höchstens Semesterende)
   const range = useMemo((): [DateKey, DateKey] | undefined => {
@@ -118,6 +125,7 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
           gradeCount={visible.length}
           target={targets[OVERALL]}
           onTarget={(v) => setTarget(OVERALL, v)}
+          planning={planning && semester !== ALL_SEMESTERS}
         />
       )}
 
@@ -137,6 +145,9 @@ export function GradesPage({ open }: { open: (d: DialogState) => void }) {
             subject={s}
             grades={bySubject.get(s.id)!}
             upcoming={upcoming.get(s.id) ?? []}
+            planGrades={planning ? (planBySubject.get(s.id) ?? null) : null}
+            planScope={semester === ALL_SEMESTERS ? current.label : undefined}
+            planEnd={planEnd}
             range={range}
             index={i + 1}
             target={targets[s.id]}
