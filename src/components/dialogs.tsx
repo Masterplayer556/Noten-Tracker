@@ -86,7 +86,7 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
   }
 
   return (
-    <Modal title={existing ? 'Note bearbeiten' : exam ? 'Note zur Prüfung' : 'Neue Note'} onClose={onClose}>
+    <Modal title={existing ? 'Note bearbeiten' : exam ? 'Note zur Prüfung' : 'Neue Note'} onClose={onClose} locked={busy}>
       <form className="space-y-3" onSubmit={submit}>
         <SubjectSelect value={subjectId} onChange={setSubjectId} />
         <label className="block">
@@ -155,7 +155,7 @@ export function ExamDialog({ state, onClose }: { state: Extract<DialogState, { k
   }
 
   return (
-    <Modal title={existing ? 'Prüfung bearbeiten' : 'Kommende Prüfung'} onClose={onClose}>
+    <Modal title={existing ? 'Prüfung bearbeiten' : 'Kommende Prüfung'} onClose={onClose} locked={busy}>
       <form className="space-y-3" onSubmit={submit}>
         <SubjectSelect value={subjectId} onChange={setSubjectId} />
         <label className="block">
@@ -279,7 +279,7 @@ export function SubjectsDialog({ onClose }: { onClose: () => void }) {
   )
 
   return (
-    <Modal title="Fächer" onClose={onClose}>
+    <Modal title="Fächer" onClose={onClose} locked={busy}>
       <ul className="divide-y divide-(--line)">
         {subjects.map((s) =>
           editing === s.id ? (
