@@ -42,7 +42,7 @@ export function OverallCard({
   const subjectName = (id: string) => subjects.find((s) => s.id === id)?.name ?? ''
 
   return (
-    <section className="sheet margin-rule fade-in overflow-hidden py-5 pr-5 pl-10 md:py-6 md:pr-6 md:pl-12" aria-label="Gesamtschnitt">
+    <section className="sheet fade-in overflow-hidden p-5 md:p-6" aria-label="Gesamtschnitt">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:items-start">
         <div>
           <h2 className="text-sm font-extrabold tracking-[0.08em] uppercase">

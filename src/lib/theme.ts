@@ -1,4 +1,4 @@
-// Darstellung: wie das Gerät (System), immer hell ("Heft") oder immer dunkel ("Wandtafel").
+// Darstellung (Schweizer Stil): wie das Gerät (System), immer hell (weiss) oder immer dunkel (schwarz).
 // Gilt pro Gerät (localStorage), damit es schon vor dem Anmelden und ohne Laden stimmt.
 // index.html setzt data-theme schon vor dem ersten Bild (kein Aufblitzen); hier wird es beim Umschalten geändert.
 
@@ -9,7 +9,7 @@ export const THEMES: Theme[] = ['system', 'light', 'dark']
 export const THEME_LABEL: Record<Theme, string> = { system: 'wie das Gerät', light: 'hell', dark: 'dunkel' }
 
 /** Farbe der Statusleiste (wie --paper in index.css) */
-const BAR_COLOR = { light: '#f6f4ec', dark: '#18221f' }
+const BAR_COLOR = { light: '#ffffff', dark: '#0b0b0b' }
 
 export function loadTheme(): Theme {
   try {

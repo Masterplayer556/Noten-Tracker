@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f6f4ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#18221f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Noten" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -18,12 +18,12 @@
         if (t === 'light' || t === 'dark') {
           document.documentElement.dataset.theme = t
           document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
-            m.content = t === 'dark' ? '#18221f' : '#f6f4ec'
+            m.content = t === 'dark' ? '#0b0b0b' : '#ffffff'
           })
         }
       } catch (e) {}
     </script>
-    <meta name="claude:search" content="Noten-Tracker für die Schule: Fächer anlegen, Noten von 1 bis 6 mit Gewicht eintragen und Schnitte, Zeugnisnoten und Gesamtschnitt sehen. Mit Notenzielen, Notenrechner und Was-wäre-wenn, Graphen pro Fach und einer Liste kommender Prüfungen. Gestaltet wie ein kariertes Schulheft mit Stempel-Noten, dunkel wie eine Wandtafel." />
+    <meta name="claude:search" content="Noten-Tracker für die Schule: Fächer anlegen, Noten von 1 bis 6 mit Gewicht eintragen und Schnitte, Zeugnisnoten und Gesamtschnitt sehen. Mit Notenzielen, Notenrechner und Was-wäre-wenn, Graphen pro Fach und einer Liste kommender Prüfungen. Gestaltet im Schweizer Stil: klares Raster, Rot und Schwarz, eckige Karten, hell und dunkel." />
   </head>
   <body>
     <div id="root"></div>

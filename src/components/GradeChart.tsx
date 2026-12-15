@@ -172,7 +172,7 @@ export function GradeChart({
             </linearGradient>
           </defs>
 
-          {/* Hilfslinien; die Grenze 4 gestrichelt in Rot wie der Heftrand */}
+          {/* Hilfslinien; die Grenze 4 gestrichelt in Rot */}
           {ticks.map((v) => (
             <g key={v}>
               <line
