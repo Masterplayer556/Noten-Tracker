@@ -17,7 +17,8 @@ Basiert auf dem Noten-Tab von Kalender-CC, aber ohne Kalender und ohne BM-Einsch
 - **Was wäre, wenn …**: Note eintippen, dann zeigt die App den neuen Schnitt und die neue Zeugnisnote
 - **Graphen** pro Fach und für den Gesamtschnitt: Punkte = Noten (grösser = mehr Gewicht), Linie = laufender Schnitt, rote Linie = Grenze 4
 - **Kommende Prüfungen** (Fach, Datum, Gewicht): Der Rechner zählt sie mit, z. B. „Noch 2 Prüfungen → je mindestens 4.8“. Ist eine Prüfung vorbei, macht „Note eintragen“ daraus eine Note.
-- **Hell und dunkel**, je nach Einstellung des Geräts
+- **Schweizer Stil**: klares Raster, Rot und Schwarz, eckige Karten
+- **Hell und dunkel**, je nach Einstellung des Geräts oder fest gewählt
 
 Jeder sieht nur seine eigenen Daten (Row Level Security in Supabase).
 
@@ -184,7 +185,7 @@ src/
   lib/exams.ts         kommende Prüfungen
   data/                Login (AuthProvider) und Daten aus Supabase (DataProvider)
   components/          Oberfläche (GradesPage, SubjectCard, Calculator, GradeChart, …)
-  index.css            Design "Heft" (hell) / "Wandtafel" (dunkel)
+  index.css            Design "Schweizer Stil" (hell und dunkel)
 supabase/migrations/   Datenbank (in Supabase im SQL Editor ausführen)
 tests/                 Tests
 ```

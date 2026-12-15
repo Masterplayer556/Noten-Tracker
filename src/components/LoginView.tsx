@@ -29,7 +29,7 @@ export function LoginView() {
 
   return (
     <div className="grid min-h-dvh place-items-center p-4">
-      <form onSubmit={submit} className="sheet margin-rule w-full max-w-sm space-y-4 py-7 pr-6 pl-11">
+      <form onSubmit={submit} className="sheet w-full max-w-sm space-y-4 px-6 py-7">
         <div>
           <Logo big />
           <p className="muted mt-2">Alle Noten, Schnitte und Ziele – auf jedem Gerät gleich.</p>

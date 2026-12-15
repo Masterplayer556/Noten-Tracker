@@ -73,7 +73,7 @@ export function Modal({ title, onClose, locked = false, children }: { title: str
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="sheet fade-in max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-b-none p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none sm:rounded-b-[12px]"
+        className="sheet fade-in max-h-[92dvh] w-full max-w-md overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-xl font-extrabold">

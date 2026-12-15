@@ -4,7 +4,7 @@ import { startDemo } from '../data/demo'
 export function SetupView() {
   return (
     <div className="grid min-h-dvh place-items-center p-4">
-      <div className="sheet margin-rule max-w-lg space-y-3 py-6 pr-6 pl-11">
+      <div className="sheet max-w-lg space-y-3 p-6">
         <h1 className="text-2xl font-extrabold">
           <span className="marker">Fast fertig</span>
         </h1>

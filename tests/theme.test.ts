@@ -6,7 +6,7 @@ beforeEach(() => {
   localStorage.clear()
   delete document.documentElement.dataset.theme
   document.head.innerHTML =
-    '<meta name="theme-color" content="#f6f4ec" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#18221f" media="(prefers-color-scheme: dark)">'
+    '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">'
 })
 
 const barColors = () => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((m) => m.content)
@@ -23,13 +23,13 @@ describe('Darstellung (I5)', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem(THEME_KEY)).toBe('dark')
     expect(loadTheme()).toBe('dark')
-    expect(barColors()).toEqual(['#18221f', '#18221f'])
+    expect(barColors()).toEqual(['#0b0b0b', '#0b0b0b'])
   })
   it('zurück zu "wie das Gerät": nichts mehr erzwungen', () => {
     applyTheme('light')
     applyTheme('system')
     expect(document.documentElement.dataset.theme).toBeUndefined()
     expect(localStorage.getItem(THEME_KEY)).toBeNull()
-    expect(barColors()).toEqual(['#f6f4ec', '#18221f'])
+    expect(barColors()).toEqual(['#ffffff', '#0b0b0b'])
   })
 })

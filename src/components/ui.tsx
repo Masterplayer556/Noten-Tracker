@@ -1,4 +1,4 @@
-// Kleine Bausteine: Note als Kästchen, Zeugnis-Stempel, Veränderung (▲/▼), Farbpunkt.
+// Kleine Bausteine: Note als Kästchen, Zeugnisnote im Rahmen, Veränderung (▲/▼), Farbpunkt.
 
 import type { CSSProperties, ReactNode } from 'react'
 import { formatGrade, gradeTone } from '../lib/grades'
@@ -14,7 +14,7 @@ export function GradeBadge({ value, className = '' }: { value: number; className
   )
 }
 
-/** Zeugnisnote als Stempel (Rahmen in Notenfarbe, leicht schräg) */
+/** Zeugnisnote in eckigem Rahmen (Notenfarbe) */
 export function ReportStamp({ value, size = 'md' }: { value: number; size?: 'md' | 'lg' }) {
   const tone = `var(--${gradeTone(value)})`
   return (
