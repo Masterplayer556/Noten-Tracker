@@ -38,6 +38,8 @@ interface DataValue {
    */
   examToGrade: (examId: string, input: GradeInput, gradeId: string | undefined, onSaved: (gradeId: string) => void) => Promise<void>
   setPref: <K extends keyof Prefs>(key: K, value: Prefs[K]) => Promise<void>
+  /** Ein Ziel setzen (null = entfernen): ändert nur dieses Ziel, auch wenn ein anderes Gerät andere geändert hat */
+  setTarget: (key: string, value: number | null) => Promise<void>
 }
 
 const DataContext = createContext<DataValue | null>(null)
@@ -143,6 +145,25 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       }
     }
 
+    async function setTarget(key: string, v: number | null) {
+      const before = asTargets(prefsRef.current.targets)[key] ?? null
+      setPrefs((p) => ({ ...p, targets: withTarget(asTargets(p.targets), key, v) })) // sofort anzeigen
+      const save = prefsQueue.current.then(() => mutate(backend.setTarget(key, v)))
+      prefsQueue.current = save.catch(() => {})
+      try {
+        await save
+        setError((e) => (e === prefsError.current ? null : e))
+      } catch (err) {
+        // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
+        setPrefs((p) => {
+          const now = asTargets(p.targets)
+          return (now[key] ?? null) === v ? { ...p, targets: withTarget(now, key, before) } : p
+        })
+        prefsError.current = friendlyError(err)
+        setError(prefsError.current)
+      }
+    }
+
     return {
       loading,
       loaded,
@@ -165,8 +186,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
         setGrades((list) => list.filter((g) => g.subject_id !== id))
         setExams((list) => list.filter((e) => e.subject_id !== id))
         // Ziel des Fachs aus den Einstellungen entfernen
-        const targets = asTargets(prefsRef.current.targets)
-        if (id in targets) await setPref('targets', withTarget(targets, id, null))
+        if (id in asTargets(prefsRef.current.targets)) await setTarget(id, null)
       },
 
       saveGrade,
@@ -194,6 +214,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       },
 
       setPref,
+      setTarget,
     }
   }, [loading, loaded, error, subjects, grades, exams, prefs, reload, backend])
 

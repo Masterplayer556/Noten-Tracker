@@ -17,7 +17,7 @@ import {
   weightedAverage,
 } from '../lib/grades'
 import { overallDelta, overallTrend } from '../lib/gradeStats'
-import { OVERALL, asTargets, withTarget } from '../lib/targets'
+import { OVERALL, asTargets } from '../lib/targets'
 import type { DialogState } from './dialogs'
 import { ExamsSection } from './ExamsSection'
 import { OverallCard } from './OverallCard'
@@ -26,12 +26,13 @@ import { Dot } from './ui'
 import type { Exam } from '../types'
 
 export function GradesPage({ open }: { open: (d: DialogState) => void }) {
-  const { subjects, subjectById, grades, exams, prefs, setPref } = useData()
+  const { subjects, subjectById, grades, exams, prefs, setPref, setTarget: saveTarget } = useData()
   const today = todayKey()
   const current = semesterOf(today)
   const semester = pickSemester(prefs.semester, current.key)
   const targets = asTargets(prefs.targets)
-  const setTarget = (key: string, v: number | null) => void setPref('targets', withTarget(targets, key, v))
+  // Nur dieses eine Ziel speichern: Ein anderes Gerät überschreibt so nicht die übrigen Ziele
+  const setTarget = (key: string, v: number | null) => void saveTarget(key, v)
 
   // Alle Semester mit Noten plus das aktuelle und das gewählte (auch wenn dort keine Noten mehr sind) – neueste zuerst
   const semesterOptions = useMemo(() => {

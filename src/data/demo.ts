@@ -4,6 +4,7 @@
 
 import { addDays, daysBetween, todayKey, type DateKey } from '../lib/dates'
 import { semesterOf, semesterRange } from '../lib/grades'
+import { asTargets, withTarget } from '../lib/targets'
 import type { Exam, Grade, Prefs, Subject } from '../types'
 import type { AllData, Backend, Row, RowInput, Table } from './backend'
 
@@ -175,6 +176,10 @@ export function demoBackend(): Backend {
       const prefs = { ...data.prefs, [key]: value }
       if (value === undefined) delete prefs[key]
       data = { ...data, prefs }
+      write()
+    },
+    async setTarget(key, value) {
+      data = { ...data, prefs: { ...data.prefs, targets: withTarget(asTargets(data.prefs.targets), key, value) } }
       write()
     },
   }

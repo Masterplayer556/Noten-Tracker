@@ -23,6 +23,8 @@ export interface Backend {
   remove(table: Table, id: string): Promise<void>
   /** Eine Einstellung speichern (undefined = löschen). Andere Einstellungen bleiben, wie sie in der Datenbank sind. */
   setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): Promise<void>
+  /** Ein Ziel speichern (null = entfernen). Andere Ziele bleiben, wie sie in der Datenbank sind. */
+  setTarget(key: string, value: number | null): Promise<void>
 }
 
 // numeric-Spalten sicher als Zahl
@@ -100,6 +102,10 @@ export function supabaseBackend(): Backend {
     async setPref(key, value) {
       // Nur diesen Schlüssel ändern (003_set_pref.sql): Ein anderes Gerät überschreibt so nicht die übrigen Einstellungen
       check(await supabase.rpc('set_pref', { pref_key: key, pref_value: value ?? null }))
+    },
+    async setTarget(key, value) {
+      // Nur dieses Ziel ändern (006_set_target.sql): Ein anderes Gerät überschreibt so nicht seine Ziele
+      check(await supabase.rpc('set_target', { target_key: key, target_value: value }))
     },
   }
 }
