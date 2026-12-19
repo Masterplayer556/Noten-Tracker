@@ -33,7 +33,8 @@ export function AccountDialog({ email, onClose }: { email: string; onClose: () =
   }
 
   return (
-    <Modal title={recovery ? 'Neues Passwort' : 'Konto'} onClose={onClose}>
+    // Gesperrt, solange das Passwort gespeichert wird: sonst ginge eine Fehlermeldung mit dem Fenster verloren
+    <Modal title={recovery ? 'Neues Passwort' : 'Konto'} onClose={onClose} locked={busy}>
       <p className="muted text-sm">
         Angemeldet als <strong className="text-(--ink)">{email}</strong>
       </p>
