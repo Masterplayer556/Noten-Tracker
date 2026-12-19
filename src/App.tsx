@@ -32,7 +32,7 @@ function Gate() {
   if (!session || !backend) return <LoginView />
   return (
     // key: Bei einem anderen Konto ganz frisch starten
-    <DataProvider key={session.user.id} backend={backend}>
+    <DataProvider key={session.user.id} backend={backend} cacheKey={session.user.id}>
       <SignedIn email={session.user.email ?? ''} />
     </DataProvider>
   )
@@ -119,7 +119,7 @@ function Loading() {
 }
 
 function Main({ headerButton, banner, children }: { headerButton?: ReactNode; banner?: ReactNode; children?: ReactNode }) {
-  const { loading, loaded, error, subjects, reload } = useData()
+  const { loading, loaded, error, cachedAt, subjects, reload } = useData()
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const close = () => setDialog(null)
 
@@ -145,7 +145,17 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
 
       <main className="mx-auto max-w-6xl px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6">
         {banner}
-        {error && (
+        {error && cachedAt ? (
+          // Ohne Verbindung, aber mit der Offline-Kopie: lesen geht, ändern nicht
+          <div className="mb-4 space-y-2">
+            <Notice kind="info">
+              Ohne Verbindung – du siehst den Stand vom {formatStand(cachedAt)}. Ändern geht erst wieder mit Internet.
+            </Notice>
+            <button className="btn-secondary text-sm" onClick={() => void reload()}>
+              Erneut versuchen
+            </button>
+          </div>
+        ) : error && (
           <div className="mb-4 space-y-2">
             <Notice kind="error">{error}</Notice>
             <button className="btn-secondary text-sm" onClick={() => void reload()}>
@@ -174,4 +184,11 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
       {dialog?.kind === 'subjects' && <SubjectsDialog onClose={close} />}
     </div>
   )
+}
+
+/** «18.12.2026, 21:05 Uhr» */
+function formatStand(iso: string): string {
+  const d = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())} Uhr`
 }

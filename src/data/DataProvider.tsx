@@ -1,9 +1,10 @@
 // Alle Daten des Benutzers: Fächer, Noten, kommende Prüfungen, Einstellungen.
 // Woher sie kommen (Supabase oder Demo im Browser), entscheidet das übergebene Backend (backend.ts).
-// Lite-Version: nur online. Beim Zurückkehren in die App (Tab/App wieder sichtbar) wird neu geladen,
-// damit Änderungen von einem anderen Gerät erscheinen.
+// Beim Zurückkehren in die App (Tab/App wieder sichtbar) wird neu geladen, damit Änderungen von einem anderen
+// Gerät erscheinen. Ohne Internet zeigt die App die zuletzt geladenen Daten (lib/cache.ts, nur lesen).
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { loadSnapshot, saveSnapshot } from '../lib/cache'
 import { friendlyError } from '../lib/supabase'
 import type { Exam, Grade, Prefs, Subject } from '../types'
 import type { Backend } from './backend'
@@ -18,6 +19,8 @@ interface DataValue {
   /** true, sobald die Daten mindestens einmal geladen wurden (sonst wäre "keine Fächer" nur ein Ladefehler) */
   loaded: boolean
   error: string | null
+  /** Gesetzt, solange die gezeigten Daten die Offline-Kopie sind: wann sie zuletzt vom Server kamen (ISO) */
+  cachedAt: string | null
   subjects: Subject[]
   subjectById: Map<string, Subject>
   grades: Grade[]
@@ -47,14 +50,26 @@ const DataContext = createContext<DataValue | null>(null)
 /** Liste: Zeile ersetzen (bearbeitet) oder anhängen (neu) */
 const upsertIn = <T extends { id: string }>(list: T[], row: T, id?: string) => (id ? list.map((x) => (x.id === id ? row : x)) : [...list, row])
 
-export function DataProvider({ backend, children }: { backend: Backend; children: ReactNode }) {
-  const [loading, setLoading] = useState(true)
-  const [loaded, setLoaded] = useState(false)
+export function DataProvider({
+  backend,
+  cacheKey,
+  children,
+}: {
+  backend: Backend
+  /** Konto, für das eine Offline-Kopie geführt wird (Demo: keine – sie liegt ohnehin im Browser) */
+  cacheKey?: string
+  children: ReactNode
+}) {
+  // Offline-Kopie vom letzten Mal: sofort zeigen (auch ohne Internet), frische Daten ersetzen sie
+  const [cached] = useState(() => (cacheKey ? loadSnapshot(cacheKey) : null))
+  const [loading, setLoading] = useState(!cached)
+  const [loaded, setLoaded] = useState(Boolean(cached))
   const [error, setError] = useState<string | null>(null)
-  const [subjects, setSubjects] = useState<Subject[]>([])
-  const [grades, setGrades] = useState<Grade[]>([])
-  const [exams, setExams] = useState<Exam[]>([])
-  const [prefs, setPrefs] = useState<Prefs>({})
+  const [cachedAt, setCachedAt] = useState<string | null>(cached?.savedAt ?? null)
+  const [subjects, setSubjects] = useState<Subject[]>(cached?.data.subjects ?? [])
+  const [grades, setGrades] = useState<Grade[]>(cached?.data.grades ?? [])
+  const [exams, setExams] = useState<Exam[]>(cached?.data.exams ?? [])
+  const [prefs, setPrefs] = useState<Prefs>(cached?.data.prefs ?? {})
   const prefsRef = useRef(prefs) // aktueller Stand für setPref (Rückgängig bei Fehler)
   useEffect(() => {
     prefsRef.current = prefs
@@ -87,6 +102,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
         setPrefs(data.prefs)
         setLoaded(true)
         setError(null)
+        setCachedAt(null)
         return
       }
     } catch (err) {
@@ -95,6 +111,12 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       if (seq === reloadSeq.current) setLoading(false)
     }
   }, [backend])
+
+  // Offline-Kopie nachführen: nach jedem Laden und nach jeder eigenen Änderung (solange die Daten vom Server
+  // stammen, nicht selbst die Kopie sind)
+  useEffect(() => {
+    if (cacheKey && loaded && cachedAt === null) saveSnapshot(cacheKey, { subjects, grades, exams, prefs })
+  }, [cacheKey, loaded, cachedAt, subjects, grades, exams, prefs])
 
   useEffect(() => {
     void reload()
@@ -168,6 +190,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       loading,
       loaded,
       error,
+      cachedAt,
       subjects,
       subjectById,
       grades,
@@ -216,7 +239,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       setPref,
       setTarget,
     }
-  }, [loading, loaded, error, subjects, grades, exams, prefs, reload, backend])
+  }, [loading, loaded, error, cachedAt, subjects, grades, exams, prefs, reload, backend])
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }

@@ -19,6 +19,7 @@ Basiert auf dem Noten-Tab von Kalender-CC, aber ohne Kalender und ohne BM-Einsch
 - **Kommende Prüfungen** (Fach, Datum, Gewicht): Der Rechner zählt sie mit, z. B. „Noch 2 Prüfungen → je mindestens 4.8“. Ist eine Prüfung vorbei, macht „Note eintragen“ daraus eine Note.
 - **Schweizer Stil**: klares Raster, Rot und Schwarz, eckige Karten
 - **Hell und dunkel**, je nach Einstellung des Geräts oder fest gewählt
+- **Ohne Internet lesen**: Die App startet auch offline (als App auf dem Home-Bildschirm) und zeigt die zuletzt geladenen Noten mit ihrem Stand. Ändern geht erst wieder mit Internet; beim Abmelden wird die Kopie vom Gerät gelöscht.
 
 Jeder sieht nur seine eigenen Daten (Row Level Security in Supabase).
 
