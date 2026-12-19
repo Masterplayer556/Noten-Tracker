@@ -115,15 +115,20 @@ export function isDemoData(x: unknown): x is AllData {
   return isObject(x) && rowsWithId(x.subjects) && rowsWithId(x.grades) && rowsWithId(x.exams) && isObject(x.prefs)
 }
 
-function read(): AllData {
+/** Gespeicherter Demo-Stand, null wenn keiner da (oder unlesbar) */
+function stored(): AllData | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const data: unknown = raw ? JSON.parse(raw) : null
     if (isDemoData(data)) return data
   } catch {
-    /* kein Speicher (z. B. privates Fenster) → Beispieldaten */
+    /* kein Speicher (z. B. privates Fenster) */
   }
-  return demoSeed()
+  return null
+}
+
+function read(): AllData {
+  return stored() ?? demoSeed()
 }
 
 /** Demo-Daten auf die Beispieldaten zurücksetzen */
@@ -146,18 +151,26 @@ export function demoBackend(): Backend {
     }
   }
   const list = <T extends Table>(table: T) => data[table] as Row<T>[]
+  // Vor jeder Aktion den Stand aus dem Speicher holen: Ist die Demo in zwei Tabs offen, hat der andere Tab
+  // vielleicht inzwischen etwas geändert. Sonst schrieb jeder Tab seinen eigenen alten Stand zurück.
+  const fresh = () => {
+    data = stored() ?? data
+  }
 
   return {
     async load() {
+      fresh()
       return structuredClone(data)
     },
     async insert(table, input) {
+      fresh()
       const row = { ...input, id: newId(), ...(table === 'subjects' ? { created_at: new Date().toISOString() } : {}) } as Row<typeof table>
       data = { ...data, [table]: [...list(table), row] }
       write()
       return row
     },
     async update(table, id, input: RowInput<Table>) {
+      fresh()
       const old = list(table).find((r) => r.id === id)
       if (!old) throw new Error('Eintrag nicht gefunden – bitte neu laden.')
       const row = { ...old, ...input } as Row<typeof table>
@@ -166,6 +179,7 @@ export function demoBackend(): Backend {
       return row
     },
     async remove(table, id) {
+      fresh()
       data = { ...data, [table]: list(table).filter((r) => r.id !== id) }
       // Wie in der Datenbank: Ein Fach nimmt seine Noten und Prüfungen mit
       if (table === 'subjects')
@@ -173,12 +187,14 @@ export function demoBackend(): Backend {
       write()
     },
     async setPref(key, value) {
+      fresh()
       const prefs = { ...data.prefs, [key]: value }
       if (value === undefined) delete prefs[key]
       data = { ...data, prefs }
       write()
     },
     async setTarget(key, value) {
+      fresh()
       data = { ...data, prefs: { ...data.prefs, targets: withTarget(asTargets(data.prefs.targets), key, value) } }
       write()
     },
