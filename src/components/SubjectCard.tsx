@@ -112,7 +112,7 @@ export function SubjectCard({
           color={subject.color}
           height={150}
           range={range}
-          label={`Notenverlauf ${subject.name}`}
+          label={chartLabel(subject.name, line)}
           onDot={onOpenGrade}
           // Für die Zeugnisnote reicht ein Schnitt 0.25 darunter (wird aufgerundet)
           target={target ? { value: reportThreshold(target), label: `Ziel ${formatGrade(target)}` } : null}
@@ -127,14 +127,20 @@ export function SubjectCard({
       )}
 
       <div className={`mt-3 grid gap-2 ${planGrades ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        <button className="btn-secondary px-2 text-sm" onClick={onAddGrade}>
+        {/* aria-label mit Fachname: VoiceOver las sonst nur «+ Note, Liste, Rechner» – bei jedem Fach gleich */}
+        <button className="btn-secondary px-2 text-sm" aria-label={`Note eintragen in ${subject.name}`} onClick={onAddGrade}>
           + Note
         </button>
-        <button className="btn-secondary px-2 text-sm" aria-expanded={showList} onClick={() => setShowList(!showList)}>
+        <button className="btn-secondary px-2 text-sm" aria-label={`Noten ${subject.name}`} aria-expanded={showList} onClick={() => setShowList(!showList)}>
           Liste
         </button>
         {planGrades && (
-          <button className="btn-secondary px-2 text-sm" aria-expanded={showCalc} onClick={() => setShowCalc(!showCalc)}>
+          <button
+            className="btn-secondary px-2 text-sm"
+            aria-label={`Notenrechner ${subject.name}`}
+            aria-expanded={showCalc}
+            onClick={() => setShowCalc(!showCalc)}
+          >
             Rechner
           </button>
         )}
@@ -158,4 +164,12 @@ export function SubjectCard({
       {showCalc && planGrades && <Calculator key={target ?? 'kein Ziel'} grades={planGrades} initialTarget={target} upcoming={upcoming} until={planEnd} scope={planScope} />}
     </li>
   )
+}
+
+/** Was VoiceOver beim Graphen vorliest: nicht nur «Notenverlauf», sondern wie sich der Schnitt entwickelt hat */
+export function chartLabel(name: string, line: { value: number }[]): string {
+  if (line.length === 0) return `Notenverlauf ${name}: noch keine Noten`
+  const last = line[line.length - 1].value.toFixed(2)
+  if (line.length === 1) return `Notenverlauf ${name}: Schnitt ${last}`
+  return `Notenverlauf ${name}: Schnitt von ${line[0].value.toFixed(2)} auf ${last}`
 }
