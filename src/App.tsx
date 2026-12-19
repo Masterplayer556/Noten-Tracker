@@ -84,7 +84,7 @@ function Demo() {
               <span className="hidden sm:inline">Beispielnoten zum Ausprobieren – Änderungen bleiben nur in diesem Browser</span>
             </span>
             <button
-              className="btn min-h-9 shrink-0 px-2 text-sm"
+              className="btn min-h-9 shrink-0 px-2 text-sm pointer-coarse:min-h-11"
               onClick={async () => {
                 if (await ask({ title: 'Demo zurücksetzen?', text: 'Alle Änderungen verwerfen und mit den Beispielnoten neu starten?', ok: 'Zurücksetzen' })) {
                   resetDemo()
@@ -95,7 +95,7 @@ function Demo() {
               Zurücksetzen
             </button>
             {import.meta.env.VITE_DEMO !== '1' && (
-              <button className="btn min-h-9 shrink-0 px-2 text-sm" onClick={leaveDemo}>
+              <button className="btn min-h-9 shrink-0 px-2 text-sm pointer-coarse:min-h-11" onClick={leaveDemo}>
                 Beenden
               </button>
             )}

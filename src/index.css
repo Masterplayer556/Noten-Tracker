@@ -211,6 +211,10 @@ body {
   .chip {
     display: inline-flex;
     min-height: 2.25rem;
+    /* Mit dem Finger: mindestens 44 px hoch (Apple-Richtlinie); mit der Maus bleibt der Chip kompakt */
+    @media (pointer: coarse) {
+      min-height: 2.75rem;
+    }
     align-items: center;
     gap: 0.35rem;
     padding: 0.25rem 0.75rem;
