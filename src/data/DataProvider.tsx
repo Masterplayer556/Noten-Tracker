@@ -67,20 +67,28 @@ export function DataProvider({ backend, children }: { backend: Backend; children
 
   const reload = useCallback(async () => {
     const seq = ++reloadSeq.current
-    const startVersion = version.current
     try {
-      const data = await backend.load()
-      if (seq !== reloadSeq.current || startVersion !== version.current) return
-      setSubjects(data.subjects)
-      setGrades(data.grades)
-      setExams(data.exams)
-      setPrefs(data.prefs)
-      setLoaded(true)
-      setError(null)
+      // Kam während des Ladens eine eigene Änderung dazu (z. B. ein Fach angelegt, noch bevor das erste
+      // Laden fertig war), ist die Antwort veraltet: dann nochmals laden statt aufzuhören. Sonst blieb die
+      // Seite nach dem ersten Laden leer (geladen = nein, kein Fehler) – und ein zweiter Versuch legte das
+      // Fach doppelt an.
+      for (;;) {
+        const startVersion = version.current
+        const data = await backend.load()
+        if (seq !== reloadSeq.current) return
+        if (startVersion !== version.current) continue
+        setSubjects(data.subjects)
+        setGrades(data.grades)
+        setExams(data.exams)
+        setPrefs(data.prefs)
+        setLoaded(true)
+        setError(null)
+        return
+      }
     } catch (err) {
-      setError(friendlyError(err))
+      if (seq === reloadSeq.current) setError(friendlyError(err))
     } finally {
-      setLoading(false)
+      if (seq === reloadSeq.current) setLoading(false)
     }
   }, [backend])
 
