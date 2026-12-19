@@ -63,6 +63,8 @@ export function DataProvider({ backend, children }: { backend: Backend; children
   // Schutz vor veralteten Antworten: Ein Laden, das vor einer eigenen Änderung gestartet ist und erst danach
   // ankommt, würde die gerade gespeicherte Note wieder ausblenden. Solche Antworten werden verworfen.
   const version = useRef(0) // steigt nach jeder eigenen Änderung
+  // Prüfung → schon gespeicherte Note, solange die Prüfung noch nicht gelöscht ist (examToGrade)
+  const gradeFromExam = useRef(new Map<string, string>())
   const reloadSeq = useRef(0) // nur das neueste Laden zählt
 
   const reload = useCallback(async () => {
@@ -181,10 +183,14 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       async examToGrade(examId, input, gradeId, onSaved) {
         // Erst die Note speichern, dann die Prüfung löschen: Geht dazwischen etwas schief,
         // ist höchstens die Prüfung noch da – die Note geht nie verloren. Beim nächsten Versuch
-        // wird dieselbe Note aktualisiert (gradeId), nicht ein zweites Mal angelegt.
-        const saved = await saveGrade(input, gradeId)
+        // wird dieselbe Note aktualisiert, nicht ein zweites Mal angelegt. Gemerkt wird sie hier (nicht nur
+        // im Fenster): Auch wer das Fenster schliesst und die Note später nochmals einträgt, bekommt keine
+        // doppelte Note.
+        const saved = await saveGrade(input, gradeId ?? gradeFromExam.current.get(examId))
+        gradeFromExam.current.set(examId, saved.id)
         onSaved(saved.id)
         await deleteExam(examId)
+        gradeFromExam.current.delete(examId)
       },
 
       setPref,
