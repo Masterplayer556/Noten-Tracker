@@ -58,7 +58,7 @@ export function ExamsSection({
                   </span>
                 </button>
                 {past && (
-                  <button className="btn-primary min-h-9 px-3 text-sm" onClick={() => onGrade(e.id)}>
+                  <button className="btn-primary min-h-9 px-3 text-sm pointer-coarse:min-h-11" onClick={() => onGrade(e.id)}>
                     Note eintragen
                   </button>
                 )}

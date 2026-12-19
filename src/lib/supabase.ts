@@ -40,5 +40,10 @@ export function friendlyError(err: unknown): string {
   if (/violates check constraint/i.test(msg))
     return 'Die Datenbank hat die Eingabe abgelehnt (z. B. leerer Titel, Note ausserhalb 1–6 oder unmögliches Datum). Bitte prüfen.'
   if (/rate limit/i.test(msg)) return 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.'
+  // Restriktive Regel "Nur freigeschaltete Konten" (004_members.sql): Das Konto ist (noch) nicht freigeschaltet
+  if (/row-level security|row level security|42501/i.test(msg))
+    return 'Dieses Konto ist für den Noten-Tracker noch nicht freigeschaltet. Bitte den Besitzer der App, es freizuschalten (README, Schritt 7).'
+  if (/service for this project is restricted|exceed_.*quota/i.test(msg))
+    return 'Der Server ist gerade gesperrt, weil das Gratis-Kontingent von Supabase aufgebraucht ist. Er geht von selbst wieder, sobald der neue Monat beginnt.'
   return msg
 }

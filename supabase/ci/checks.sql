@@ -108,6 +108,14 @@ begin
   end if;
   perform noten_tracker.set_pref('semester', null);
   if (select data from noten_tracker.user_prefs) <> '{"targets": {"gesamt": 5}}'::jsonb then raise exception 'set_pref null löscht nicht'; end if;
+  -- set_target (006) ändert nur das eine Ziel, null entfernt es
+  perform noten_tracker.set_target('mathe', 5.5);
+  if (select data from noten_tracker.user_prefs) <> '{"targets": {"gesamt": 5, "mathe": 5.5}}'::jsonb then
+    raise exception 'set_target hat andere Ziele überschrieben';
+  end if;
+  perform noten_tracker.set_target('gesamt', null);
+  if (select data from noten_tracker.user_prefs) <> '{"targets": {"mathe": 5.5}}'::jsonb then raise exception 'set_target null entfernt nicht'; end if;
+  perform noten_tracker.set_target('mathe', null);
   if (select count(*) from noten_tracker.subjects) <> 1 then raise exception 'Fach von A fehlt'; end if;
   -- Fach löschen → Noten und Prüfungen verschwinden mit
   delete from noten_tracker.subjects;

@@ -4,6 +4,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { clearSnapshot } from '../lib/cache'
 
 interface AuthValue {
   session: Session | null
@@ -54,6 +55,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRecovery(false)
     },
     async signOut() {
+      // Die Offline-Kopie der Noten soll nicht auf dem Gerät liegen bleiben
+      if (session) clearSnapshot(session.user.id)
       // Nur auf diesem Gerät abmelden (Standard wäre "global": alle Geräte und alle Apps im Projekt).
       // Klappt auch offline.
       await supabase.auth.signOut({ scope: 'local' })

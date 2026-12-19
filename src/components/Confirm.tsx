@@ -40,10 +40,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         <Modal title={question.title ?? 'Sicher?'} onClose={() => answer(false)}>
           <p>{question.text}</p>
           <div className="mt-5 flex gap-2">
-            <button className="btn-secondary flex-1" onClick={() => answer(false)}>
+            {/* Bei gefährlichen Fragen (Löschen) liegt der Fokus auf «Abbrechen»: Ein doppeltes Enter, das schon
+                den Löschen-Knopf gedrückt hat, darf nicht gleich auch die Rückfrage bestätigen. */}
+            <button className="btn-secondary flex-1" onClick={() => answer(false)} data-autofocus={question.danger ? true : undefined}>
               Abbrechen
             </button>
-            <button className={`flex-1 ${question.danger ? 'btn-danger' : 'btn-primary'}`} onClick={() => answer(true)} data-autofocus>
+            <button
+              className={`flex-1 ${question.danger ? 'btn-danger' : 'btn-primary'}`}
+              onClick={() => answer(true)}
+              data-autofocus={question.danger ? undefined : true}
+            >
               {question.ok ?? 'OK'}
             </button>
           </div>

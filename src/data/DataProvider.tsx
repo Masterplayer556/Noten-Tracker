@@ -1,9 +1,10 @@
 // Alle Daten des Benutzers: Fächer, Noten, kommende Prüfungen, Einstellungen.
 // Woher sie kommen (Supabase oder Demo im Browser), entscheidet das übergebene Backend (backend.ts).
-// Lite-Version: nur online. Beim Zurückkehren in die App (Tab/App wieder sichtbar) wird neu geladen,
-// damit Änderungen von einem anderen Gerät erscheinen.
+// Beim Zurückkehren in die App (Tab/App wieder sichtbar) wird neu geladen, damit Änderungen von einem anderen
+// Gerät erscheinen. Ohne Internet zeigt die App die zuletzt geladenen Daten (lib/cache.ts, nur lesen).
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { loadSnapshot, saveSnapshot } from '../lib/cache'
 import { friendlyError } from '../lib/supabase'
 import type { Exam, Grade, Prefs, Subject } from '../types'
 import type { Backend } from './backend'
@@ -18,6 +19,8 @@ interface DataValue {
   /** true, sobald die Daten mindestens einmal geladen wurden (sonst wäre "keine Fächer" nur ein Ladefehler) */
   loaded: boolean
   error: string | null
+  /** Gesetzt, solange die gezeigten Daten die Offline-Kopie sind: wann sie zuletzt vom Server kamen (ISO) */
+  cachedAt: string | null
   subjects: Subject[]
   subjectById: Map<string, Subject>
   grades: Grade[]
@@ -38,6 +41,8 @@ interface DataValue {
    */
   examToGrade: (examId: string, input: GradeInput, gradeId: string | undefined, onSaved: (gradeId: string) => void) => Promise<void>
   setPref: <K extends keyof Prefs>(key: K, value: Prefs[K]) => Promise<void>
+  /** Ein Ziel setzen (null = entfernen): ändert nur dieses Ziel, auch wenn ein anderes Gerät andere geändert hat */
+  setTarget: (key: string, value: number | null) => Promise<void>
 }
 
 const DataContext = createContext<DataValue | null>(null)
@@ -45,14 +50,26 @@ const DataContext = createContext<DataValue | null>(null)
 /** Liste: Zeile ersetzen (bearbeitet) oder anhängen (neu) */
 const upsertIn = <T extends { id: string }>(list: T[], row: T, id?: string) => (id ? list.map((x) => (x.id === id ? row : x)) : [...list, row])
 
-export function DataProvider({ backend, children }: { backend: Backend; children: ReactNode }) {
-  const [loading, setLoading] = useState(true)
-  const [loaded, setLoaded] = useState(false)
+export function DataProvider({
+  backend,
+  cacheKey,
+  children,
+}: {
+  backend: Backend
+  /** Konto, für das eine Offline-Kopie geführt wird (Demo: keine – sie liegt ohnehin im Browser) */
+  cacheKey?: string
+  children: ReactNode
+}) {
+  // Offline-Kopie vom letzten Mal: sofort zeigen (auch ohne Internet), frische Daten ersetzen sie
+  const [cached] = useState(() => (cacheKey ? loadSnapshot(cacheKey) : null))
+  const [loading, setLoading] = useState(!cached)
+  const [loaded, setLoaded] = useState(Boolean(cached))
   const [error, setError] = useState<string | null>(null)
-  const [subjects, setSubjects] = useState<Subject[]>([])
-  const [grades, setGrades] = useState<Grade[]>([])
-  const [exams, setExams] = useState<Exam[]>([])
-  const [prefs, setPrefs] = useState<Prefs>({})
+  const [cachedAt, setCachedAt] = useState<string | null>(cached?.savedAt ?? null)
+  const [subjects, setSubjects] = useState<Subject[]>(cached?.data.subjects ?? [])
+  const [grades, setGrades] = useState<Grade[]>(cached?.data.grades ?? [])
+  const [exams, setExams] = useState<Exam[]>(cached?.data.exams ?? [])
+  const [prefs, setPrefs] = useState<Prefs>(cached?.data.prefs ?? {})
   const prefsRef = useRef(prefs) // aktueller Stand für setPref (Rückgängig bei Fehler)
   useEffect(() => {
     prefsRef.current = prefs
@@ -63,26 +80,43 @@ export function DataProvider({ backend, children }: { backend: Backend; children
   // Schutz vor veralteten Antworten: Ein Laden, das vor einer eigenen Änderung gestartet ist und erst danach
   // ankommt, würde die gerade gespeicherte Note wieder ausblenden. Solche Antworten werden verworfen.
   const version = useRef(0) // steigt nach jeder eigenen Änderung
+  // Prüfung → schon gespeicherte Note, solange die Prüfung noch nicht gelöscht ist (examToGrade)
+  const gradeFromExam = useRef(new Map<string, string>())
   const reloadSeq = useRef(0) // nur das neueste Laden zählt
 
   const reload = useCallback(async () => {
     const seq = ++reloadSeq.current
-    const startVersion = version.current
     try {
-      const data = await backend.load()
-      if (seq !== reloadSeq.current || startVersion !== version.current) return
-      setSubjects(data.subjects)
-      setGrades(data.grades)
-      setExams(data.exams)
-      setPrefs(data.prefs)
-      setLoaded(true)
-      setError(null)
+      // Kam während des Ladens eine eigene Änderung dazu (z. B. ein Fach angelegt, noch bevor das erste
+      // Laden fertig war), ist die Antwort veraltet: dann nochmals laden statt aufzuhören. Sonst blieb die
+      // Seite nach dem ersten Laden leer (geladen = nein, kein Fehler) – und ein zweiter Versuch legte das
+      // Fach doppelt an.
+      for (;;) {
+        const startVersion = version.current
+        const data = await backend.load()
+        if (seq !== reloadSeq.current) return
+        if (startVersion !== version.current) continue
+        setSubjects(data.subjects)
+        setGrades(data.grades)
+        setExams(data.exams)
+        setPrefs(data.prefs)
+        setLoaded(true)
+        setError(null)
+        setCachedAt(null)
+        return
+      }
     } catch (err) {
-      setError(friendlyError(err))
+      if (seq === reloadSeq.current) setError(friendlyError(err))
     } finally {
-      setLoading(false)
+      if (seq === reloadSeq.current) setLoading(false)
     }
   }, [backend])
+
+  // Offline-Kopie nachführen: nach jedem Laden und nach jeder eigenen Änderung (solange die Daten vom Server
+  // stammen, nicht selbst die Kopie sind)
+  useEffect(() => {
+    if (cacheKey && loaded && cachedAt === null) saveSnapshot(cacheKey, { subjects, grades, exams, prefs })
+  }, [cacheKey, loaded, cachedAt, subjects, grades, exams, prefs])
 
   useEffect(() => {
     void reload()
@@ -133,10 +167,30 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       }
     }
 
+    async function setTarget(key: string, v: number | null) {
+      const before = asTargets(prefsRef.current.targets)[key] ?? null
+      setPrefs((p) => ({ ...p, targets: withTarget(asTargets(p.targets), key, v) })) // sofort anzeigen
+      const save = prefsQueue.current.then(() => mutate(backend.setTarget(key, v)))
+      prefsQueue.current = save.catch(() => {})
+      try {
+        await save
+        setError((e) => (e === prefsError.current ? null : e))
+      } catch (err) {
+        // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
+        setPrefs((p) => {
+          const now = asTargets(p.targets)
+          return (now[key] ?? null) === v ? { ...p, targets: withTarget(now, key, before) } : p
+        })
+        prefsError.current = friendlyError(err)
+        setError(prefsError.current)
+      }
+    }
+
     return {
       loading,
       loaded,
       error,
+      cachedAt,
       subjects,
       subjectById,
       grades,
@@ -155,8 +209,7 @@ export function DataProvider({ backend, children }: { backend: Backend; children
         setGrades((list) => list.filter((g) => g.subject_id !== id))
         setExams((list) => list.filter((e) => e.subject_id !== id))
         // Ziel des Fachs aus den Einstellungen entfernen
-        const targets = asTargets(prefsRef.current.targets)
-        if (id in targets) await setPref('targets', withTarget(targets, id, null))
+        if (id in asTargets(prefsRef.current.targets)) await setTarget(id, null)
       },
 
       saveGrade,
@@ -173,15 +226,20 @@ export function DataProvider({ backend, children }: { backend: Backend; children
       async examToGrade(examId, input, gradeId, onSaved) {
         // Erst die Note speichern, dann die Prüfung löschen: Geht dazwischen etwas schief,
         // ist höchstens die Prüfung noch da – die Note geht nie verloren. Beim nächsten Versuch
-        // wird dieselbe Note aktualisiert (gradeId), nicht ein zweites Mal angelegt.
-        const saved = await saveGrade(input, gradeId)
+        // wird dieselbe Note aktualisiert, nicht ein zweites Mal angelegt. Gemerkt wird sie hier (nicht nur
+        // im Fenster): Auch wer das Fenster schliesst und die Note später nochmals einträgt, bekommt keine
+        // doppelte Note.
+        const saved = await saveGrade(input, gradeId ?? gradeFromExam.current.get(examId))
+        gradeFromExam.current.set(examId, saved.id)
         onSaved(saved.id)
         await deleteExam(examId)
+        gradeFromExam.current.delete(examId)
       },
 
       setPref,
+      setTarget,
     }
-  }, [loading, loaded, error, subjects, grades, exams, prefs, reload, backend])
+  }, [loading, loaded, error, cachedAt, subjects, grades, exams, prefs, reload, backend])
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }

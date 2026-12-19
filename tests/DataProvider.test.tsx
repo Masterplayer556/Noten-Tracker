@@ -29,6 +29,11 @@ function slowBackend(start: AllData = EMPTY) {
       await wait()
       calls.push(`ende ${key}`)
     },
+    async setTarget(key, value) {
+      calls.push(`start Ziel ${key}=${JSON.stringify(value)}`)
+      await wait()
+      calls.push(`ende Ziel ${key}`)
+    },
   }
   return { backend, calls, pending }
 }
@@ -96,6 +101,7 @@ describe('Neu laden (B16)', () => {
       update: async () => grade as never,
       remove: async () => {},
       setPref: async () => {},
+      setTarget: async () => {},
     }
     await mount(backend)
     slow = true
@@ -119,11 +125,34 @@ describe('Fach löschen (B32)', () => {
         throw new Error('nicht gebraucht')
       },
       remove: async () => {},
-      setPref: async (key, value) => void (saved[key] = value),
+      setPref: async () => {},
+      setTarget: async (key, value) => void (saved[key] = value),
     }
     await mount(backend)
     await act(async () => data.deleteSubject('m'))
-    expect(saved.targets).toEqual({ gesamt: 5 })
+    expect(saved).toEqual({ m: null })
     expect(data.prefs.targets).toEqual({ gesamt: 5 })
+  })
+})
+
+describe('Ziele (B38)', () => {
+  it('schickt nur das geänderte Ziel, nicht alle (ein anderes Gerät überschreibt so nichts)', async () => {
+    const sent: unknown[] = []
+    const backend: Backend = {
+      load: async () => ({ ...structuredClone(EMPTY), prefs: { targets: { gesamt: 5 } } }),
+      insert: async () => {
+        throw new Error('nicht gebraucht')
+      },
+      update: async () => {
+        throw new Error('nicht gebraucht')
+      },
+      remove: async () => {},
+      setPref: async (key, value) => void sent.push(['pref', key, value]),
+      setTarget: async (key, value) => void sent.push(['ziel', key, value]),
+    }
+    await mount(backend)
+    await act(async () => data.setTarget('m', 5.5))
+    expect(sent).toEqual([['ziel', 'm', 5.5]])
+    expect(data.prefs.targets).toEqual({ gesamt: 5, m: 5.5 })
   })
 })
