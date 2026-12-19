@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import { useData } from '../data/DataProvider'
-import { addDays, todayKey, type DateKey } from '../lib/dates'
+import { addDays, type DateKey } from '../lib/dates'
 import { upcomingBySubject } from '../lib/exams'
 import {
   ALL_SEMESTERS,
@@ -24,10 +24,11 @@ import { OverallCard } from './OverallCard'
 import { SubjectCard } from './SubjectCard'
 import { Dot } from './ui'
 import type { Exam } from '../types'
+import { useToday } from './useToday'
 
 export function GradesPage({ open }: { open: (d: DialogState) => void }) {
   const { subjects, subjectById, grades, exams, prefs, setPref, setTarget: saveTarget } = useData()
-  const today = todayKey()
+  const today = useToday() // erneuert sich um Mitternacht
   const current = semesterOf(today)
   const semester = pickSemester(prefs.semester, current.key)
   const targets = asTargets(prefs.targets)
