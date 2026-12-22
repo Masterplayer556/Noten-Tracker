@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, isAuthRetryableFetchError, type User } from '@supabase/supabase-js'
 
 // Die Werte kommen aus der Datei ".env" (lokal) bzw. aus den GitHub-Secrets (beim Veröffentlichen auf GitHub Pages).
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -10,20 +10,48 @@ export const supabaseConfigured = Boolean(url?.trim() && anonKey?.trim())
 /** Eigenes Schema in der Datenbank (das Supabase-Projekt kann mit anderen Apps geteilt sein) */
 export const DB_SCHEMA = 'noten_tracker'
 
+const AUTH_STORAGE_KEY = 'noten-tracker-auth'
+
 export const supabase = createClient(url?.trim() || 'http://localhost', anonKey?.trim() || 'fehlt', {
   // Eigener Speicherplatz für die Anmeldung: Alle GitHub-Pages-Apps eines Kontos teilen sich eine Adresse
   // (<name>.github.io). Mit dem Standard-Schlüssel würden sich Apps mit demselben Supabase-Projekt
   // gegenseitig an- und abmelden (oder einen anonymen Gast einer anderen App übernehmen).
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'noten-tracker-auth' },
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_STORAGE_KEY },
   db: { schema: DB_SCHEMA },
 })
+
+/**
+ * Benutzer der gespeicherten Anmeldung, auch wenn sie abgelaufen ist – null nach dem Abmelden oder wenn der
+ * Server sie abgelehnt hat (Supabase löscht sie dann). Nur zum Zeigen der Offline-Kopie, nicht als Login.
+ */
+export function storedUser(): Pick<User, 'id' | 'email' | 'is_anonymous'> | null {
+  try {
+    const user = (JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) ?? 'null') as { user?: User } | null)?.user
+    return typeof user?.id === 'string' ? user : null
+  } catch {
+    return null
+  }
+}
+
+/** Anmeldung liess sich nicht erneuern, weil der Server nicht erreichbar war (nicht: abgelehnt) */
+export function isAuthNetworkError(err: unknown): boolean {
+  return isAuthRetryableFetchError(err) && err.status === 0
+}
+
+/** Die Zeile gibt es nicht (mehr): update … .single() ohne Treffer */
+export function isMissingRow(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'code' in err && err.code === 'PGRST116'
+}
+
+/** Meldung bei einem Netzfehler (die App zeigt dann den Hinweis zur Offline-Kopie) */
+export const NETWORK_ERROR = 'Keine Verbindung zum Server. Bist du online? (Falls ja: Ist das Supabase-Projekt pausiert? Siehe README.)'
 
 /** Technische Fehlermeldungen in verständliches Deutsch übersetzen. */
 export function friendlyError(err: unknown): string {
   const msg =
     err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String(err.message) : String(err)
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg))
-    return 'Keine Verbindung zum Server. Bist du online? (Falls ja: Ist das Supabase-Projekt pausiert? Siehe README.)'
+    return NETWORK_ERROR
   if (/invalid login credentials/i.test(msg)) return 'E-Mail oder Passwort ist falsch.'
   if (/email not confirmed/i.test(msg)) return 'Bitte bestätige zuerst deine E-Mail-Adresse (Link im Postfach).'
   if (/new password should be different/i.test(msg)) return 'Das neue Passwort muss anders sein als das alte.'

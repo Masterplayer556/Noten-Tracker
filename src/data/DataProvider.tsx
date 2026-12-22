@@ -4,10 +4,10 @@
 // Gerät erscheinen. Ohne Internet zeigt die App die zuletzt geladenen Daten (lib/cache.ts, nur lesen).
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { loadSnapshot, saveSnapshot } from '../lib/cache'
-import { friendlyError } from '../lib/supabase'
+import { clearSnapshot, loadSnapshot, saveSnapshot } from '../lib/cache'
+import { friendlyError, isMissingRow } from '../lib/supabase'
 import type { Exam, Grade, Prefs, Subject } from '../types'
-import type { Backend } from './backend'
+import { NotMemberError, type Backend } from './backend'
 import { asTargets, withTarget } from '../lib/targets'
 
 export type SubjectInput = Pick<Subject, 'name' | 'color'>
@@ -70,10 +70,13 @@ export function DataProvider({
   const [grades, setGrades] = useState<Grade[]>(cached?.data.grades ?? [])
   const [exams, setExams] = useState<Exam[]>(cached?.data.exams ?? [])
   const [prefs, setPrefs] = useState<Prefs>(cached?.data.prefs ?? {})
-  const prefsRef = useRef(prefs) // aktueller Stand für setPref (Rückgängig bei Fehler)
+  const prefsRef = useRef(prefs) // aktueller Stand (angezeigt)
   useEffect(() => {
     prefsRef.current = prefs
   }, [prefs])
+  // Was sicher auf dem Server steht: Scheitern zwei Änderungen nacheinander, ist der vorherige *angezeigte* Wert
+  // selbst nie gespeichert worden – zurück geht es deshalb immer auf diesen Stand
+  const savedPrefs = useRef(prefs)
   const prefsQueue = useRef<Promise<void>>(Promise.resolve())
   const prefsError = useRef<string | null>(null)
 
@@ -99,6 +102,7 @@ export function DataProvider({
         setSubjects(data.subjects)
         setGrades(data.grades)
         setExams(data.exams)
+        savedPrefs.current = data.prefs
         setPrefs(data.prefs)
         setLoaded(true)
         setError(null)
@@ -106,11 +110,22 @@ export function DataProvider({
         return
       }
     } catch (err) {
-      if (seq === reloadSeq.current) setError(friendlyError(err))
+      if (seq !== reloadSeq.current) return
+      setError(friendlyError(err))
+      if (err instanceof NotMemberError) {
+        // Konto gesperrt: die gezeigten Noten und die Kopie auf dem Gerät weg
+        if (cacheKey) clearSnapshot(cacheKey)
+        setLoaded(false)
+        setSubjects([])
+        setGrades([])
+        setExams([])
+        setPrefs({})
+        setCachedAt(null)
+      }
     } finally {
       if (seq === reloadSeq.current) setLoading(false)
     }
-  }, [backend])
+  }, [backend, cacheKey])
 
   // Offline-Kopie nachführen: nach jedem Laden und nach jeder eigenen Änderung (solange die Daten vom Server
   // stammen, nicht selbst die Kopie sind)
@@ -150,36 +165,36 @@ export function DataProvider({
     }
 
     async function setPref<K extends keyof Prefs>(key: K, v: Prefs[K]) {
-      const before = prefsRef.current[key]
       setPrefs((p) => ({ ...p, [key]: v })) // sofort anzeigen
       // Nacheinander speichern: Sonst kann eine ältere Änderung nach einer neueren ankommen und sie überschreiben
       const save = prefsQueue.current.then(() => mutate(backend.setPref(key, v)))
       prefsQueue.current = save.catch(() => {})
       try {
         await save
+        savedPrefs.current = { ...savedPrefs.current, [key]: v }
         // Eine frühere Fehlermeldung beim Speichern der Einstellungen ist erledigt
         setError((e) => (e === prefsError.current ? null : e))
       } catch (err) {
         // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
-        setPrefs((p) => (p[key] === v ? { ...p, [key]: before } : p))
+        setPrefs((p) => (p[key] === v ? { ...p, [key]: savedPrefs.current[key] } : p))
         prefsError.current = friendlyError(err)
         setError(prefsError.current)
       }
     }
 
     async function setTarget(key: string, v: number | null) {
-      const before = asTargets(prefsRef.current.targets)[key] ?? null
       setPrefs((p) => ({ ...p, targets: withTarget(asTargets(p.targets), key, v) })) // sofort anzeigen
       const save = prefsQueue.current.then(() => mutate(backend.setTarget(key, v)))
       prefsQueue.current = save.catch(() => {})
       try {
         await save
+        savedPrefs.current = { ...savedPrefs.current, targets: withTarget(asTargets(savedPrefs.current.targets), key, v) }
         setError((e) => (e === prefsError.current ? null : e))
       } catch (err) {
         // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
         setPrefs((p) => {
           const now = asTargets(p.targets)
-          return (now[key] ?? null) === v ? { ...p, targets: withTarget(now, key, before) } : p
+          return (now[key] ?? null) === v ? { ...p, targets: withTarget(now, key, asTargets(savedPrefs.current.targets)[key] ?? null) } : p
         })
         prefsError.current = friendlyError(err)
         setError(prefsError.current)
@@ -229,7 +244,13 @@ export function DataProvider({
         // wird dieselbe Note aktualisiert, nicht ein zweites Mal angelegt. Gemerkt wird sie hier (nicht nur
         // im Fenster): Auch wer das Fenster schliesst und die Note später nochmals einträgt, bekommt keine
         // doppelte Note.
-        const saved = await saveGrade(input, gradeId ?? gradeFromExam.current.get(examId))
+        const earlier = gradeId ?? gradeFromExam.current.get(examId)
+        const saved = await saveGrade(input, earlier).catch((err: unknown) => {
+          // Die Note aus dem früheren Versuch wurde inzwischen gelöscht: neu anlegen, sonst liesse sich die
+          // Prüfung nie mehr eintragen
+          if (earlier && isMissingRow(err)) return saveGrade(input)
+          throw err
+        })
         gradeFromExam.current.set(examId, saved.id)
         onSaved(saved.id)
         await deleteExam(examId)

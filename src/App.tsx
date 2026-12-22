@@ -12,7 +12,7 @@ import { Logo } from './components/Logo'
 import { SetupView } from './components/SetupView'
 import { ThemeButton } from './components/ThemeButton'
 import { Notice } from './components/ui'
-import { supabaseConfigured } from './lib/supabase'
+import { NETWORK_ERROR, supabaseConfigured } from './lib/supabase'
 
 export default function App() {
   return <ConfirmProvider>{isDemo() ? <Demo /> : !supabaseConfigured ? <SetupView /> : <AuthProvider><Gate /></AuthProvider>}</ConfirmProvider>
@@ -23,17 +23,21 @@ export default function App() {
 // ---------------------------------------------------------------------
 
 function Gate() {
-  const { session: anySession, loading } = useAuth()
+  const { session, offlineUser, loading } = useAuth()
   // Anonyme Gäste (aus einer anderen App im selben Projekt) zählen nicht als angemeldet
-  const session = anySession?.user.is_anonymous ? null : anySession
-  const userId = session?.user.id
-  const backend = useMemo(() => (userId ? supabaseBackend() : null), [userId])
+  const anyUser = session?.user ?? offlineUser
+  const user = anyUser?.is_anonymous ? null : anyUser
+  const userId = user?.id
+  const signedIn = Boolean(session)
+  // signedIn: Ist die Anmeldung nach einem Offline-Start wieder gültig, gleich neu laden (neues Backend)
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const backend = useMemo(() => (userId ? supabaseBackend() : null), [userId, signedIn])
   if (loading) return <Loading />
-  if (!session || !backend) return <LoginView />
+  if (!user || !backend) return <LoginView />
   return (
     // key: Bei einem anderen Konto ganz frisch starten
-    <DataProvider key={session.user.id} backend={backend} cacheKey={session.user.id}>
-      <SignedIn email={session.user.email ?? ''} />
+    <DataProvider key={user.id} backend={backend} cacheKey={user.id}>
+      <SignedIn email={user.email ?? ''} />
     </DataProvider>
   )
 }
@@ -145,7 +149,7 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
 
       <main className="mx-auto max-w-6xl px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6">
         {banner}
-        {error && cachedAt ? (
+        {error === NETWORK_ERROR && cachedAt ? (
           // Ohne Verbindung, aber mit der Offline-Kopie: lesen geht, ändern nicht
           <div className="mb-4 space-y-2">
             <Notice kind="info">
@@ -158,6 +162,7 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
         ) : error && (
           <div className="mb-4 space-y-2">
             <Notice kind="error">{error}</Notice>
+            {cachedAt && <Notice kind="info">Du siehst den Stand vom {formatStand(cachedAt)}.</Notice>}
             <button className="btn-secondary text-sm" onClick={() => void reload()}>
               Erneut versuchen
             </button>

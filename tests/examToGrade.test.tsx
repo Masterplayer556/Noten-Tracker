@@ -22,7 +22,10 @@ function Grab() {
   return null
 }
 
-it('legt die Note beim zweiten Versuch nicht doppelt an', async () => {
+const input = { subject_id: 'm', title: 'Test Brüche', date: '2026-12-01', grade: 5, weight: 1 }
+
+/** Eine Prüfung ohne Note; das erste Löschen der Prüfung scheitert */
+async function setup() {
   localStorage.setItem(
     'noten-tracker-demo',
     JSON.stringify({
@@ -50,7 +53,11 @@ it('legt die Note beim zweiten Versuch nicht doppelt an', async () => {
     </DataProvider>,
   )
   await waitFor(() => expect(box.current?.loaded).toBe(true))
-  const input = { subject_id: 'm', title: 'Test Brüche', date: '2026-12-01', grade: 5, weight: 1 }
+  return inner
+}
+
+it('legt die Note beim zweiten Versuch nicht doppelt an', async () => {
+  const inner = await setup()
   // Erstes Fenster: Note gespeichert, Prüfung löschen scheitert
   await act(async () => {
     await expect(box.current!.examToGrade('e1', input, undefined, () => {})).rejects.toThrow('Netz weg')
@@ -60,4 +67,17 @@ it('legt die Note beim zweiten Versuch nicht doppelt an', async () => {
   const data = await inner.load()
   expect(data.grades.map((g) => g.grade)).toEqual([5.5])
   expect(data.exams).toEqual([])
+})
+
+it('legt die Note neu an, wenn sie seit dem ersten Versuch gelöscht wurde', async () => {
+  const inner = await setup()
+  await act(async () => {
+    await expect(box.current!.examToGrade('e1', input, undefined, () => {})).rejects.toThrow('Netz weg')
+  })
+  await act(() => box.current!.deleteGrade(box.current!.grades[0].id))
+  await act(() => box.current!.examToGrade('e1', { ...input, grade: 4.5 }, undefined, () => {}))
+  const data = await inner.load()
+  expect(data.grades.map((g) => g.grade)).toEqual([4.5])
+  expect(data.exams).toEqual([])
+  expect(box.current!.grades.map((g) => g.grade)).toEqual([4.5])
 })

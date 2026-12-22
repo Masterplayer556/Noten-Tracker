@@ -66,6 +66,42 @@ describe('Note eintragen aus einer Prüfung', () => {
     expect(data.grades).toHaveLength(1)
     expect(data.exams).toHaveLength(0)
   })
+
+  it('auch nicht, wenn nur die Antwort auf das Löschen verloren ging und danach neu geladen wurde (NT-B3)', async () => {
+    const { backend, inner } = testBackend()
+    let lost = false
+    const remove: Backend['remove'] = async (table, id) => {
+      await inner.remove(table, id)
+      if (!lost) {
+        lost = true
+        throw new Error('Failed to fetch')
+      }
+    }
+    let closed = false
+    function Reload() {
+      const { reload, exams } = useData()
+      return <button onClick={() => void reload()}>neu laden ({exams.length})</button>
+    }
+    render(
+      <ConfirmProvider>
+        <DataProvider backend={{ ...backend, remove }}>
+          <Loaded>
+            <GradeDialog state={{ kind: 'grade', examId: 'e1' }} onClose={() => (closed = true)} />
+            <Reload />
+          </Loaded>
+        </DataProvider>
+      </ConfirmProvider>,
+    )
+    await userEvent.type(await screen.findByPlaceholderText('5.5'), '5')
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await screen.findByText(/Keine Verbindung/)
+    await userEvent.click(screen.getByText('neu laden (1)'))
+    await screen.findByText('neu laden (0)')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(closed).toBe(true))
+    expect((await inner.load()).grades).toHaveLength(1)
+  })
 })
 
 describe('Fächer verwalten', () => {
