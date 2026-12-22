@@ -1,13 +1,12 @@
-/** Schriftzug "Noten" mit eckigem roten Zeichen "6" */
+/** Schriftzug "Noten" mit dem App-Zeichen (Notengraph, siehe design/app-icon.svg) */
 export function Logo({ big }: { big?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-2 font-extrabold ${big ? 'text-4xl' : 'text-xl'}`}>
-      <span
-        aria-hidden
-        className={`stamp ink-accent ${big ? 'h-11 w-11 text-2xl' : 'h-8 w-8 text-base'}`}
-      >
-        6
-      </span>
+      <img
+        src={`${import.meta.env.BASE_URL}favicon.svg`}
+        alt=""
+        className={big ? 'h-11 w-11' : 'h-8 w-8'}
+      />
       <span className="marker">Noten</span>
     </span>
   )

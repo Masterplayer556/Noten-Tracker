@@ -1,4 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="#da0511"/>
-  <text x="32" y="47" text-anchor="middle" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="42" font-weight="800" fill="#ffffff">6</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Favicon und Logo in der App: vereinfachte Fassung von design/app-icon.svg (ohne Grenze 4, kräftigere Kurve) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1c1c1d"/><stop offset="1" stop-color="#080808"/></linearGradient>
+    <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="0" y1="740" x2="744" y2="330"><stop stop-color="#c4040f"/><stop offset=".55" stop-color="#e30613"/><stop offset="1" stop-color="#ff2a33"/></linearGradient>
+    <linearGradient id="area" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="1000"><stop stop-color="#f0101c" stop-opacity=".72"/><stop offset=".55" stop-color="#da0511" stop-opacity=".3"/><stop offset="1" stop-color="#da0511" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="880" y2="0"><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ff2a33" stop-opacity=".55"/><stop offset=".55" stop-color="#e30613" stop-opacity=".22"/><stop offset="1" stop-color="#e30613" stop-opacity="0"/></radialGradient>
+    <linearGradient id="dot" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#f51522"/><stop offset="1" stop-color="#d1040f"/></linearGradient>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="-150" y="0" width="1324" height="1024"><feGaussianBlur stdDeviation="26"/></filter>
+    <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="url(#fade)"/></mask>
+    <clipPath id="c"><rect width="1024" height="1024" rx="200"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)" fill="none">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <path d="M-60 800C80 778 140 590 262 622C384 654 396 800 500 720C616 630 600 370 726 344C800 324 850 330 900 350V1100H-60Z" fill="url(#area)" mask="url(#m)"/>
+    <path d="M-60 800C80 778 140 590 262 622C384 654 396 800 500 720C616 630 600 370 726 344" stroke="#ff1a26" stroke-opacity=".38" stroke-width="96" filter="url(#glow)"/>
+    <path d="M-60 800C80 778 140 590 262 622C384 654 396 800 500 720C616 630 600 370 726 344" stroke="url(#line)" stroke-width="112"/>
+    <circle cx="726" cy="344" r="300" fill="url(#halo)"/>
+    <circle cx="726" cy="344" r="168" fill="#fff"/>
+    <circle cx="726" cy="344" r="104" fill="url(#dot)"/>
+  </g>
 </svg>
