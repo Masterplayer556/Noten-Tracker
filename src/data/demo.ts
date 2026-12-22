@@ -172,7 +172,7 @@ export function demoBackend(): Backend {
     async update(table, id, input: RowInput<Table>) {
       fresh()
       const old = list(table).find((r) => r.id === id)
-      if (!old) throw new Error('Eintrag nicht gefunden – bitte neu laden.')
+      if (!old) throw Object.assign(new Error('Eintrag nicht gefunden – bitte neu laden.'), { code: 'PGRST116' }) // wie Supabase
       const row = { ...old, ...input } as Row<typeof table>
       data = { ...data, [table]: list(table).map((r) => (r.id === id ? row : r)) }
       write()

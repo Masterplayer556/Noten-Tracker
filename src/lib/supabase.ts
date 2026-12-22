@@ -18,6 +18,11 @@ export const supabase = createClient(url?.trim() || 'http://localhost', anonKey?
   db: { schema: DB_SCHEMA },
 })
 
+/** Die Zeile gibt es nicht (mehr): update … .single() ohne Treffer */
+export function isMissingRow(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'code' in err && err.code === 'PGRST116'
+}
+
 /** Technische Fehlermeldungen in verständliches Deutsch übersetzen. */
 export function friendlyError(err: unknown): string {
   const msg =

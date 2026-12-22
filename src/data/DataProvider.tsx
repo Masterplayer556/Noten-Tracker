@@ -5,7 +5,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { loadSnapshot, saveSnapshot } from '../lib/cache'
-import { friendlyError } from '../lib/supabase'
+import { friendlyError, isMissingRow } from '../lib/supabase'
 import type { Exam, Grade, Prefs, Subject } from '../types'
 import type { Backend } from './backend'
 import { asTargets, withTarget } from '../lib/targets'
@@ -229,7 +229,13 @@ export function DataProvider({
         // wird dieselbe Note aktualisiert, nicht ein zweites Mal angelegt. Gemerkt wird sie hier (nicht nur
         // im Fenster): Auch wer das Fenster schliesst und die Note später nochmals einträgt, bekommt keine
         // doppelte Note.
-        const saved = await saveGrade(input, gradeId ?? gradeFromExam.current.get(examId))
+        const earlier = gradeId ?? gradeFromExam.current.get(examId)
+        const saved = await saveGrade(input, earlier).catch((err: unknown) => {
+          // Die Note aus dem früheren Versuch wurde inzwischen gelöscht: neu anlegen, sonst liesse sich die
+          // Prüfung nie mehr eintragen
+          if (earlier && isMissingRow(err)) return saveGrade(input)
+          throw err
+        })
         gradeFromExam.current.set(examId, saved.id)
         onSaved(saved.id)
         await deleteExam(examId)
