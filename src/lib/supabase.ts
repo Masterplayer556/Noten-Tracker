@@ -23,12 +23,15 @@ export function isMissingRow(err: unknown): boolean {
   return typeof err === 'object' && err !== null && 'code' in err && err.code === 'PGRST116'
 }
 
+/** Meldung bei einem Netzfehler (die App zeigt dann den Hinweis zur Offline-Kopie) */
+export const NETWORK_ERROR = 'Keine Verbindung zum Server. Bist du online? (Falls ja: Ist das Supabase-Projekt pausiert? Siehe README.)'
+
 /** Technische Fehlermeldungen in verständliches Deutsch übersetzen. */
 export function friendlyError(err: unknown): string {
   const msg =
     err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String(err.message) : String(err)
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg))
-    return 'Keine Verbindung zum Server. Bist du online? (Falls ja: Ist das Supabase-Projekt pausiert? Siehe README.)'
+    return NETWORK_ERROR
   if (/invalid login credentials/i.test(msg)) return 'E-Mail oder Passwort ist falsch.'
   if (/email not confirmed/i.test(msg)) return 'Bitte bestätige zuerst deine E-Mail-Adresse (Link im Postfach).'
   if (/new password should be different/i.test(msg)) return 'Das neue Passwort muss anders sein als das alte.'

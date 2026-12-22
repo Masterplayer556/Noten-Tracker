@@ -12,7 +12,7 @@ import { Logo } from './components/Logo'
 import { SetupView } from './components/SetupView'
 import { ThemeButton } from './components/ThemeButton'
 import { Notice } from './components/ui'
-import { supabaseConfigured } from './lib/supabase'
+import { NETWORK_ERROR, supabaseConfigured } from './lib/supabase'
 
 export default function App() {
   return <ConfirmProvider>{isDemo() ? <Demo /> : !supabaseConfigured ? <SetupView /> : <AuthProvider><Gate /></AuthProvider>}</ConfirmProvider>
@@ -145,7 +145,7 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
 
       <main className="mx-auto max-w-6xl px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-6">
         {banner}
-        {error && cachedAt ? (
+        {error === NETWORK_ERROR && cachedAt ? (
           // Ohne Verbindung, aber mit der Offline-Kopie: lesen geht, ändern nicht
           <div className="mb-4 space-y-2">
             <Notice kind="info">
@@ -158,6 +158,7 @@ function Main({ headerButton, banner, children }: { headerButton?: ReactNode; ba
         ) : error && (
           <div className="mb-4 space-y-2">
             <Notice kind="error">{error}</Notice>
+            {cachedAt && <Notice kind="info">Du siehst den Stand vom {formatStand(cachedAt)}.</Notice>}
             <button className="btn-secondary text-sm" onClick={() => void reload()}>
               Erneut versuchen
             </button>
