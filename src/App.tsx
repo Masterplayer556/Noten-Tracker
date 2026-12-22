@@ -23,17 +23,21 @@ export default function App() {
 // ---------------------------------------------------------------------
 
 function Gate() {
-  const { session: anySession, loading } = useAuth()
+  const { session, offlineUser, loading } = useAuth()
   // Anonyme Gäste (aus einer anderen App im selben Projekt) zählen nicht als angemeldet
-  const session = anySession?.user.is_anonymous ? null : anySession
-  const userId = session?.user.id
-  const backend = useMemo(() => (userId ? supabaseBackend() : null), [userId])
+  const anyUser = session?.user ?? offlineUser
+  const user = anyUser?.is_anonymous ? null : anyUser
+  const userId = user?.id
+  const signedIn = Boolean(session)
+  // signedIn: Ist die Anmeldung nach einem Offline-Start wieder gültig, gleich neu laden (neues Backend)
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const backend = useMemo(() => (userId ? supabaseBackend() : null), [userId, signedIn])
   if (loading) return <Loading />
-  if (!session || !backend) return <LoginView />
+  if (!user || !backend) return <LoginView />
   return (
     // key: Bei einem anderen Konto ganz frisch starten
-    <DataProvider key={session.user.id} backend={backend} cacheKey={session.user.id}>
-      <SignedIn email={session.user.email ?? ''} />
+    <DataProvider key={user.id} backend={backend} cacheKey={user.id}>
+      <SignedIn email={user.email ?? ''} />
     </DataProvider>
   )
 }

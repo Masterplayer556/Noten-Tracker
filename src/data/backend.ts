@@ -15,6 +15,9 @@ export type Table = 'subjects' | 'grades' | 'exams'
 export type Row<T extends Table> = { subjects: Subject; grades: Grade; exams: Exam }[T]
 export type RowInput<T extends Table> = Omit<Row<T>, 'id' | 'created_at'>
 
+/** Das Konto ist (nicht mehr) freigeschaltet: auch keine Offline-Kopie mehr zeigen */
+export class NotMemberError extends Error {}
+
 export interface Backend {
   load(): Promise<AllData>
   insert<T extends Table>(table: T, input: RowInput<T>): Promise<Row<T>>
@@ -73,7 +76,7 @@ export function supabaseBackend(): Backend {
       // Nur freigeschaltete Konten (004_members.sql) – sonst klar sagen, warum alles leer bleibt
       const member = check(await supabase.from('members').select('user_id').maybeSingle())
       if (!member)
-        throw new Error(
+        throw new NotMemberError(
           'Dieses Konto ist für den Noten-Tracker nicht freigeschaltet. Bitte den Einrichter fragen (README, Schritt 7) oder unter „Konto“ abmelden.',
         )
       const [s, g, e, p] = await Promise.all([

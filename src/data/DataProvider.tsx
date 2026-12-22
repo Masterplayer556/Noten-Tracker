@@ -4,10 +4,10 @@
 // Gerät erscheinen. Ohne Internet zeigt die App die zuletzt geladenen Daten (lib/cache.ts, nur lesen).
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { loadSnapshot, saveSnapshot } from '../lib/cache'
+import { clearSnapshot, loadSnapshot, saveSnapshot } from '../lib/cache'
 import { friendlyError, isMissingRow } from '../lib/supabase'
 import type { Exam, Grade, Prefs, Subject } from '../types'
-import type { Backend } from './backend'
+import { NotMemberError, type Backend } from './backend'
 import { asTargets, withTarget } from '../lib/targets'
 
 export type SubjectInput = Pick<Subject, 'name' | 'color'>
@@ -110,11 +110,22 @@ export function DataProvider({
         return
       }
     } catch (err) {
-      if (seq === reloadSeq.current) setError(friendlyError(err))
+      if (seq !== reloadSeq.current) return
+      setError(friendlyError(err))
+      if (err instanceof NotMemberError) {
+        // Konto gesperrt: die gezeigten Noten und die Kopie auf dem Gerät weg
+        if (cacheKey) clearSnapshot(cacheKey)
+        setLoaded(false)
+        setSubjects([])
+        setGrades([])
+        setExams([])
+        setPrefs({})
+        setCachedAt(null)
+      }
     } finally {
       if (seq === reloadSeq.current) setLoading(false)
     }
-  }, [backend])
+  }, [backend, cacheKey])
 
   // Offline-Kopie nachführen: nach jedem Laden und nach jeder eigenen Änderung (solange die Daten vom Server
   // stammen, nicht selbst die Kopie sind)

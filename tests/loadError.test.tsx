@@ -14,7 +14,10 @@ vi.mock('../src/lib/supabase', async (original) => ({
     },
   },
 }))
-vi.mock('../src/data/backend', () => ({ supabaseBackend: () => ({ load: mocks.load }) }))
+vi.mock('../src/data/backend', () => ({
+  NotMemberError: class extends Error {},
+  supabaseBackend: () => ({ load: mocks.load }),
+}))
 
 const { default: App } = await import('../src/App')
 const { saveSnapshot } = await import('../src/lib/cache')
