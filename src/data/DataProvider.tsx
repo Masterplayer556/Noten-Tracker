@@ -70,10 +70,13 @@ export function DataProvider({
   const [grades, setGrades] = useState<Grade[]>(cached?.data.grades ?? [])
   const [exams, setExams] = useState<Exam[]>(cached?.data.exams ?? [])
   const [prefs, setPrefs] = useState<Prefs>(cached?.data.prefs ?? {})
-  const prefsRef = useRef(prefs) // aktueller Stand für setPref (Rückgängig bei Fehler)
+  const prefsRef = useRef(prefs) // aktueller Stand (angezeigt)
   useEffect(() => {
     prefsRef.current = prefs
   }, [prefs])
+  // Was sicher auf dem Server steht: Scheitern zwei Änderungen nacheinander, ist der vorherige *angezeigte* Wert
+  // selbst nie gespeichert worden – zurück geht es deshalb immer auf diesen Stand
+  const savedPrefs = useRef(prefs)
   const prefsQueue = useRef<Promise<void>>(Promise.resolve())
   const prefsError = useRef<string | null>(null)
 
@@ -99,6 +102,7 @@ export function DataProvider({
         setSubjects(data.subjects)
         setGrades(data.grades)
         setExams(data.exams)
+        savedPrefs.current = data.prefs
         setPrefs(data.prefs)
         setLoaded(true)
         setError(null)
@@ -150,36 +154,36 @@ export function DataProvider({
     }
 
     async function setPref<K extends keyof Prefs>(key: K, v: Prefs[K]) {
-      const before = prefsRef.current[key]
       setPrefs((p) => ({ ...p, [key]: v })) // sofort anzeigen
       // Nacheinander speichern: Sonst kann eine ältere Änderung nach einer neueren ankommen und sie überschreiben
       const save = prefsQueue.current.then(() => mutate(backend.setPref(key, v)))
       prefsQueue.current = save.catch(() => {})
       try {
         await save
+        savedPrefs.current = { ...savedPrefs.current, [key]: v }
         // Eine frühere Fehlermeldung beim Speichern der Einstellungen ist erledigt
         setError((e) => (e === prefsError.current ? null : e))
       } catch (err) {
         // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
-        setPrefs((p) => (p[key] === v ? { ...p, [key]: before } : p))
+        setPrefs((p) => (p[key] === v ? { ...p, [key]: savedPrefs.current[key] } : p))
         prefsError.current = friendlyError(err)
         setError(prefsError.current)
       }
     }
 
     async function setTarget(key: string, v: number | null) {
-      const before = asTargets(prefsRef.current.targets)[key] ?? null
       setPrefs((p) => ({ ...p, targets: withTarget(asTargets(p.targets), key, v) })) // sofort anzeigen
       const save = prefsQueue.current.then(() => mutate(backend.setTarget(key, v)))
       prefsQueue.current = save.catch(() => {})
       try {
         await save
+        savedPrefs.current = { ...savedPrefs.current, targets: withTarget(asTargets(savedPrefs.current.targets), key, v) }
         setError((e) => (e === prefsError.current ? null : e))
       } catch (err) {
         // Nicht gespeichert → alten Wert wieder anzeigen (ausser es wurde inzwischen schon wieder geändert)
         setPrefs((p) => {
           const now = asTargets(p.targets)
-          return (now[key] ?? null) === v ? { ...p, targets: withTarget(now, key, before) } : p
+          return (now[key] ?? null) === v ? { ...p, targets: withTarget(now, key, asTargets(savedPrefs.current.targets)[key] ?? null) } : p
         })
         prefsError.current = friendlyError(err)
         setError(prefsError.current)

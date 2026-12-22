@@ -90,6 +90,44 @@ describe('Einstellungen speichern (B8)', () => {
   })
 })
 
+describe('Zwei Änderungen scheitern nacheinander (NT-B4)', () => {
+  it('zeigt danach das gespeicherte Ziel, nicht das erste gescheiterte', async () => {
+    const { backend, pending } = slowBackend({ ...EMPTY, prefs: { targets: { m: 4 } } })
+    await mount(backend)
+    await act(async () => void data.setTarget('m', 5))
+    await act(async () => void data.setTarget('m', 5.5))
+    for (let i = 0; i < 2; i++) {
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await act(async () => pending.shift()!.reject(new Error('Failed to fetch')))
+    }
+    expect(data.prefs.targets).toEqual({ m: 4 })
+  })
+
+  it('gilt auch für die übrigen Einstellungen', async () => {
+    const { backend, pending } = slowBackend({ ...EMPTY, prefs: { semester: '2025-2' } })
+    await mount(backend)
+    await act(async () => void data.setPref('semester', '2026-1'))
+    await act(async () => void data.setPref('semester', 'alle'))
+    for (let i = 0; i < 2; i++) {
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await act(async () => pending.shift()!.reject(new Error('Failed to fetch')))
+    }
+    expect(data.prefs.semester).toBe('2025-2')
+  })
+
+  it('geht auf die erste Änderung zurück, wenn nur die zweite scheitert', async () => {
+    const { backend, pending } = slowBackend({ ...EMPTY, prefs: { targets: { m: 4 } } })
+    await mount(backend)
+    await act(async () => void data.setTarget('m', 5))
+    await act(async () => void data.setTarget('m', 5.5))
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await act(async () => pending.shift()!.resolve())
+    await waitFor(() => expect(pending).toHaveLength(1))
+    await act(async () => pending.shift()!.reject(new Error('Failed to fetch')))
+    expect(data.prefs.targets).toEqual({ m: 5 })
+  })
+})
+
 describe('Neu laden (B16)', () => {
   it('eine veraltete Antwort blendet eine gerade gespeicherte Note nicht aus', async () => {
     const grade = { id: 'g1', subject_id: 'm', title: 'Test', date: '2026-12-01', grade: 5, weight: 1 }
