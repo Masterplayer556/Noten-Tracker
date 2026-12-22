@@ -71,7 +71,9 @@ export function GradeDialog({ state, onClose }: { state: Extract<DialogState, { 
   // Beim Öffnen festhalten: Wird die Note inzwischen woanders gelöscht, bleibt das Fenster "Note bearbeiten"
   const [existing] = useState(() => grades.find((g) => g.id === state.gradeId))
   const gone = !!existing && !grades.some((g) => g.id === existing.id)
-  const exam = exams.find((e) => e.id === state.examId) // "Prüfung ist geschrieben → Note eintragen"
+  // "Prüfung ist geschrieben → Note eintragen". Auch beim Öffnen festhalten: Kam nur die Antwort auf das Löschen
+  // nicht an, ist die Prüfung nach dem Neuladen weg – der zweite Versuch legte sonst eine zweite Note an.
+  const [exam] = useState(() => exams.find((e) => e.id === state.examId))
   const [subjectId, setSubjectId] = useState(existing?.subject_id ?? exam?.subject_id ?? state.subjectId ?? subjects[0]?.id ?? '')
   const [title, setTitle] = useState(existing?.title ?? exam?.title ?? '')
   const [gradeText, setGradeText] = useState(existing ? formatGrade(existing.grade) : '')
